@@ -352,7 +352,7 @@
     canvas.id = "display-canvas";
     canvas.style.cssText = "position: absolute; left: 0; top: 0; display: none; pointer-events: none; background: #1d2b36;";
     stage.appendChild(canvas);
-    gl = canvas.getContext("webgl2", { alpha: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false });
+    gl = canvas.getContext("webgl2", { alpha: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
     if (!gl) {
       say("display: no WebGL2 here; windows cannot be drawn");
       return false;

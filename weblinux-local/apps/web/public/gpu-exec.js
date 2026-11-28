@@ -1282,7 +1282,7 @@
       startMemory = m.memory;
       canvas = new OffscreenCanvas(64, 64);
       gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false,
-                                          preserveDrawingBuffer: false });
+                                          preserveDrawingBuffer: false, powerPreference: "high-performance" });
       if (m.exec === "vrend") {
         // vrend.js next to this file (gpu/vrend/build.sh's output), started on this context.
         const base = m.base;
