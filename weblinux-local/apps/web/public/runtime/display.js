@@ -3138,7 +3138,7 @@
     style.id = "rv-bar-style";
     style.textContent = `
 html.rv-desk, html.rv-desk body { background: #11111b; color-scheme: dark; }
-html.rv-desk #rv-bar {
+#rv-bar {
   display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 28px; margin-bottom: 4px; padding: 0 6px 0 10px;
   min-width: 0; overflow: hidden; border: 1px solid #313244; border-radius: 8px; background: #181825; color: #a6adc8;
   font: 12px/1 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -3152,7 +3152,7 @@ html.rv-desk #rv-bar {
 #rv-bar .rv-bar-btn:active { background: #313244; }
 #rv-bar .rv-bar-btn:focus-visible, #rv-bar .rv-bar-select:focus-visible, #rv-bar input:focus-visible { outline: 2px solid #cba6f7; outline-offset: 2px; }
 #rv-bar .rv-bar-select { max-width: 15rem; padding: 0 4px; background: #1e1e2e; color-scheme: dark; }
-#rv-bar .rv-bar-label { flex: none; display: flex; align-items: center; gap: 6px; color: #7f849c; }
+#rv-bar .rv-bar-label { flex: none; display: inline-flex; align-items: center; gap: 6px; margin: 0; color: #7f849c; }
 #rv-bar .rv-bar-label input { margin: 0; accent-color: #cba6f7; }
 #rv-bar .rv-bar-status { flex: 0 1 auto; min-width: 0; margin-left: 0; color: #7f849c; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 1000px) { #rv-bar .rv-bar-brand { display: none; } }
