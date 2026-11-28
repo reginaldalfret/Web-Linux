@@ -56,9 +56,9 @@ export const Desktop: React.FC<DesktopProps> = ({
       stage.style.left = '0';
       stage.style.top = '0';
       stage.style.width = '100%';
+      stage.style.height = '100%';
       stage.style.flex = '1 1 0%';
       stage.style.minHeight = '0';
-      stage.style.height = 'auto';
       stage.style.opacity = '1';
       stage.style.pointerEvents = 'auto';
       stage.style.display = 'block';
@@ -69,24 +69,33 @@ export const Desktop: React.FC<DesktopProps> = ({
 
       host.appendChild(stage);
 
-      setTimeout(() => {
+      const triggerResize = () => {
         window.dispatchEvent(new Event('resize'));
+      };
+
+      const ro = new ResizeObserver(triggerResize);
+      ro.observe(host);
+
+      const timer = setTimeout(() => {
+        triggerResize();
         const sc = document.getElementById('screen');
         if (sc) (sc as HTMLElement).focus({ preventScroll: true });
       }, 60);
-    }
 
-    return () => {
-      const rvHost = document.getElementById('rv-host');
-      if (stage && rvHost) {
-        stage.style.position = 'fixed';
-        stage.style.left = '-9999px';
-        stage.style.top = '-9999px';
-        stage.style.opacity = '0';
-        stage.style.pointerEvents = 'none';
-        rvHost.appendChild(stage);
-      }
-    };
+      return () => {
+        clearTimeout(timer);
+        ro.disconnect();
+        const rvHost = document.getElementById('rv-host');
+        if (stage && rvHost) {
+          stage.style.position = 'fixed';
+          stage.style.left = '-9999px';
+          stage.style.top = '-9999px';
+          stage.style.opacity = '0';
+          stage.style.pointerEvents = 'none';
+          rvHost.appendChild(stage);
+        }
+      };
+    }
   }, []);
 
   const toggleFullscreen = () => {
@@ -173,6 +182,12 @@ export const Desktop: React.FC<DesktopProps> = ({
               } as Record<string, string>)[manifest.id] ?? manifest.name}
             </span>
           </div>
+          <span className="text-[11px] font-mono text-slate-400 bg-white/5 border border-white/10 px-2 py-0.5 rounded-md">
+            Uptime:{' '}
+            {runtimeStatus.uptimeSeconds >= 60
+              ? `${Math.floor(runtimeStatus.uptimeSeconds / 60)}m ${runtimeStatus.uptimeSeconds % 60}s`
+              : `${runtimeStatus.uptimeSeconds}s`}
+          </span>
         </div>
 
         {/* Right: Essential OS Action Buttons */}
