@@ -152,10 +152,16 @@ export const Desktop: React.FC<DesktopProps> = ({
         isFullscreen ? 'h-screen w-screen' : 'h-full w-full'
       }`}
     >
-      {/* Top OS Control Bar */}
-      <div className="bg-[#0e111a] border-b border-white/10 px-4 py-2 flex items-center justify-between z-30 select-none">
-        {/* Left: Distro Logo & Name */}
+      {/* Top OS Control Bar (macOS Menu Bar Theme) */}
+      <div className="bg-[#1c1c1e]/80 backdrop-blur-xl border-b border-white/[0.12] px-3.5 py-1.5 flex items-center justify-between z-30 select-none shadow-[0_1px_0_rgba(255,255,255,0.05)]">
+        {/* Left: macOS Traffic Lights, Distro Logo, Name & Uptime */}
         <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 pr-1" aria-hidden="true">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f57] ring-1 ring-black/20" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#febc2e] ring-1 ring-black/20" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#28c840] ring-1 ring-black/20" />
+          </div>
+          <div className="h-3.5 w-px bg-white/15" />
           <div className="flex items-center gap-2">
             <img
               src={
@@ -171,7 +177,7 @@ export const Desktop: React.FC<DesktopProps> = ({
               alt=""
               className="w-4 h-4 object-contain shrink-0"
             />
-            <span className="font-bold text-xs tracking-tight text-white font-['JetBrains_Mono']">
+            <span className="font-semibold text-[13px] tracking-tight text-white/95 font-sans">
               {({
                 'debian-firefox': 'Debian Linux',
                 'ubuntu-kde-epiphany': 'Ubuntu Linux',
@@ -182,7 +188,7 @@ export const Desktop: React.FC<DesktopProps> = ({
               } as Record<string, string>)[manifest.id] ?? manifest.name}
             </span>
           </div>
-          <span className="text-[11px] font-mono text-slate-400 bg-white/5 border border-white/10 px-2 py-0.5 rounded-md">
+          <span className="text-[11px] font-medium tabular-nums text-white/75 bg-white/[0.08] border border-white/[0.08] px-2.5 py-0.5 rounded-full">
             Uptime:{' '}
             {runtimeStatus.uptimeSeconds >= 60
               ? `${Math.floor(runtimeStatus.uptimeSeconds / 60)}m ${runtimeStatus.uptimeSeconds % 60}s`
@@ -190,39 +196,39 @@ export const Desktop: React.FC<DesktopProps> = ({
           </span>
         </div>
 
-        {/* Right: Essential OS Action Buttons */}
-        <div className="flex items-center gap-2">
+        {/* Right: macOS Menu Bar Controls */}
+        <div className="flex items-center gap-1.5">
           {/* Terminal Console Toggle */}
           <button
             onClick={() => setIsTerminalOpen(!isTerminalOpen)}
-            className={`p-1.5 rounded-lg border text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`px-2.5 py-1 rounded-full text-[12px] font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
               isTerminalOpen
-                ? 'bg-purple-600/20 border-purple-500/40 text-purple-300'
-                : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                ? 'bg-white/20 text-white shadow-inner'
+                : 'bg-white/[0.08] text-white/85 hover:bg-white/[0.15] hover:text-white'
             }`}
             title="Toggle Kernel Terminal & Command Shell"
           >
-            <Terminal className="w-4 h-4" />
+            <Terminal className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Shell</span>
           </button>
 
           {/* Fullscreen Toggle */}
           <button
             onClick={toggleFullscreen}
-            className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 text-xs transition-all cursor-pointer"
+            className="p-1.5 rounded-full bg-white/[0.08] text-white/85 hover:bg-white/[0.15] hover:text-white text-xs transition-all cursor-pointer"
             title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
           >
             {isFullscreen ? (
-              <Minimize2 className="w-4 h-4" />
+              <Minimize2 className="w-3.5 h-3.5" />
             ) : (
-              <Maximize2 className="w-4 h-4" />
+              <Maximize2 className="w-3.5 h-3.5" />
             )}
           </button>
 
           {/* Shutdown Button */}
           <button
             onClick={onShutdown}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-semibold transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ff453a]/15 hover:bg-[#ff453a]/25 text-[#ff6961] border border-[#ff453a]/25 text-[12px] font-medium transition-all cursor-pointer"
             title="Shutdown and sync OPFS filesystem"
           >
             <Power className="w-3.5 h-3.5" />
