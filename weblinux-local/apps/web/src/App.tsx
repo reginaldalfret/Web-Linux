@@ -21,7 +21,7 @@ import { WasmLinuxAdapter } from '../../../runtime/adapters/WasmLinuxAdapter';
 
 export const App: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<string>('landing');
-  const [selectedDistro, setSelectedDistro] = useState<DistributionId>('debian');
+  const [selectedDistro, setSelectedDistro] = useState<DistributionId>('debian-firefox');
   const [selectedDesktop, setSelectedDesktop] = useState<DesktopEnvironmentId>('kde-plasma');
   const [manifests, setManifests] = useState<DistributionManifest[]>([]);
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatus>({
@@ -38,7 +38,7 @@ export const App: React.FC = () => {
 
   // Load distribution manifests
   useEffect(() => {
-    const distroIds: DistributionId[] = ['debian', 'debian-firefox', 'ubuntu', 'ubuntu-kde-epiphany', 'arch-kde', 'opensuse-tumbleweed-kde', 'fedora-kde', 'alpine-kde', 'fedora', 'arch', 'kali-lab'];
+    const distroIds: DistributionId[] = ['debian-firefox', 'ubuntu-kde-epiphany', 'arch-kde', 'opensuse-tumbleweed-kde', 'fedora-kde', 'alpine-kde'];
     Promise.allSettled(distroIds.map(id => adapter.loadManifest(id)))
       .then(results => {
         const loaded: DistributionManifest[] = [];
