@@ -158,12 +158,20 @@ export const Landing: React.FC<LandingProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {manifests.map((distro) => {
             const isValidated = distro.validationStatus === 'validated';
-            const isLaunchable = isValidated || distro.id === 'ubuntu';
+            const isKdeCustomized = [
+              'debian-firefox',
+              'ubuntu-kde-epiphany',
+              'arch-kde',
+              'opensuse-tumbleweed-kde',
+              'fedora-kde',
+              'alpine-kde',
+            ].includes(distro.id);
+            const isLaunchable = isValidated || isKdeCustomized || distro.id === 'ubuntu';
             return (
               <div
                 key={distro.id}
                 className={`relative rounded-2xl glass-panel p-6 border transition-all duration-300 flex flex-col justify-between ${
-                  isValidated
+                  isLaunchable
                     ? 'border-purple-500/40 hover:border-purple-500/80 hover:shadow-xl hover:shadow-purple-500/10'
                     : 'border-white/5 opacity-85 hover:opacity-100 hover:border-white/15'
                 }`}
@@ -171,20 +179,24 @@ export const Landing: React.FC<LandingProps> = ({
                 <div>
                   <div className="flex items-start justify-between mb-4">
                     <div className="w-12 h-12 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-xl font-bold">
-                      {distro.id === 'debian' ? '🌀' :
-                       distro.id === 'ubuntu' ? '🟠' :
-                       distro.id === 'fedora' ? '🔵' :
-                       distro.id === 'arch' ? '🏹' : '🐉'}
+                      {distro.id === 'debian' || distro.id === 'debian-firefox' ? '🌀' :
+                       distro.id === 'ubuntu' || distro.id === 'ubuntu-kde-epiphany' ? '🟠' :
+                       distro.id === 'arch' || distro.id === 'arch-kde' ? '🏹' :
+                       distro.id === 'opensuse-tumbleweed-kde' ? '🦎' :
+                       distro.id === 'fedora' || distro.id === 'fedora-kde' ? '🎩' :
+                       distro.id === 'alpine-kde' ? '🏔️' : '🐉'}
                     </div>
 
                     <span
                       className={`text-[11px] font-semibold uppercase px-2.5 py-1 rounded-full border ${
                         isValidated
                           ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                          : isKdeCustomized
+                          ? 'bg-purple-500/10 text-purple-300 border-purple-500/30'
                           : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
                       }`}
                     >
-                      {isValidated ? 'Validated Image' : 'Experimental Port'}
+                      {isValidated ? 'Validated Image' : isKdeCustomized ? 'KDE Plasma' : 'Experimental Port'}
                     </span>
                   </div>
 
@@ -207,10 +219,7 @@ export const Landing: React.FC<LandingProps> = ({
 
                   <button
                     onClick={() => {
-                      if (isValidated) {
-                        onSelectDistro(distro.id);
-                        onLaunch();
-                      } else if (distro.id === 'ubuntu') {
+                      if (isLaunchable) {
                         onSelectDistro(distro.id);
                       }
                     }}
@@ -221,15 +230,10 @@ export const Landing: React.FC<LandingProps> = ({
                         : 'bg-white/5 text-slate-400 cursor-not-allowed border border-white/5'
                     }`}
                   >
-                    {isValidated ? (
+                    {isLaunchable ? (
                       <>
                         <CheckCircle className="w-3.5 h-3.5" />
-                        Select & Launch Desktop
-                      </>
-                    ) : distro.id === 'ubuntu' ? (
-                      <>
-                        <CheckCircle className="w-3.5 h-3.5" />
-                        Configure & Launch Ubuntu
+                        Select &amp; Launch Desktop
                       </>
                     ) : (
                       <>
