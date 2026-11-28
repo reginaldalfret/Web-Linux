@@ -12,6 +12,7 @@ fi
 
 REPO="/mnt/e/Web-Linux/weblinux-local"
 WALL_SRC="${REPO}/runtime/branding/wallpapers"
+THEMES_SRC="${REPO}/runtime/branding/themes"
 APPLY_SRC="${REPO}/runtime/branding/apply-kde-branding.sh"
 PROBE_SRC="${REPO}/scripts/branding/verify-compositor-readiness.sh"
 
@@ -154,6 +155,11 @@ cp -f "$APPLY_SRC" "${MNT}/usr/local/bin/weblinux-apply-kde-branding"
 chmod 0755 "${MNT}/usr/local/bin/weblinux-apply-kde-branding"
 cp -f "$PROBE_SRC" "${MNT}/usr/local/bin/weblinux-verify-compositor-readiness"
 chmod 0755 "${MNT}/usr/local/bin/weblinux-verify-compositor-readiness"
+if [ -d "$THEMES_SRC" ]; then
+  mkdir -p "${MNT}/usr/share/color-schemes" "${MNT}/usr/share/konsole"
+  cp -f "${THEMES_SRC}"/*.colors "${MNT}/usr/share/color-schemes/" 2>/dev/null || true
+  cp -f "${THEMES_SRC}"/*.colorscheme "${MNT}/usr/share/konsole/" 2>/dev/null || true
+fi
 
 cat > "${MNT}/usr/local/bin/weblinux-branding-v2-autostart" <<EOF
 #!/bin/sh
@@ -225,7 +231,7 @@ with open(p, "w", encoding="utf-8") as f:
     f.writelines(out)
 PY
   fi
-  rm -f "${MNT}/root/.local/state/weblinux/branding-v2-logo-wallpaper-applied"
+  rm -f "${MNT}/root/.local/state/weblinux/branding-v2-logo-wallpaper-applied" "${MNT}/root/.local/state/weblinux/kde-theme-v1-applied"
   chroot "$MNT" /bin/sh -lc "HOME=/root /usr/local/bin/weblinux-apply-kde-branding --profile ${PROFILE_ID} --plasma-major ${PLASMA_MAJOR} --dry-run"
 fi
 
