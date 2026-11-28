@@ -75,8 +75,20 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  const handleLaunch = async () => {
+  const resolveKdeDesktop = (id: DistributionId): DesktopEnvironmentId => {
+    if (id === 'ubuntu' || id === 'ubuntu-kde-epiphany') return 'ubuntu-kde';
+    if (id === 'arch-kde') return 'arch-kde';
+    if (id === 'opensuse-tumbleweed-kde') return 'opensuse-tumbleweed-kde';
+    if (id === 'fedora-kde') return 'fedora-kde';
+    if (id === 'alpine-kde') return 'alpine-kde';
+    return 'kde-plasma';
+  };
+
+  const handleLaunch = async (overrideDistroId?: DistributionId) => {
     try {
+      const distroToBoot = overrideDistroId ?? selectedDistro;
+      const targetDesktop = overrideDistroId ? resolveKdeDesktop(overrideDistroId) : selectedDesktop;
+
       setCurrentPage('boot');
       setLogs([]);
 
@@ -88,11 +100,11 @@ export const App: React.FC = () => {
 
       // 2. Load chosen manifest
       const manifestId =
-        selectedDistro === 'ubuntu' && selectedDesktop === 'ubuntu-gnome'
+        distroToBoot === 'ubuntu' && targetDesktop === 'ubuntu-gnome'
           ? 'ubuntu-gnome'
-          : selectedDistro === 'ubuntu' && selectedDesktop === 'ubuntu-kde'
+          : distroToBoot === 'ubuntu' && targetDesktop === 'ubuntu-kde'
           ? 'ubuntu-kde'
-          : selectedDistro;
+          : distroToBoot;
       const activeManifest = await adapter.loadManifest(manifestId as DistributionId);
 
       // Check validation policy: do not allow booting placeholder or unvalidated images
@@ -119,8 +131,6 @@ export const App: React.FC = () => {
       // 4. Boot kernel
       const screenCanvas = (document.getElementById('screen') as HTMLCanvasElement) || document.createElement('canvas');
       const displayContainer = document.getElementById('display') || document.createElement('div');
-
-      const targetDesktop = selectedDesktop;
 
       await adapter.boot({
         manifest: activeManifest,
@@ -198,16 +208,12 @@ export const App: React.FC = () => {
       <main className="flex-1 min-h-0 flex flex-col">
         {currentPage === 'landing' && (
           <Landing
-            onLaunch={handleLaunch}
+            onLaunch={() => handleLaunch()}
             onSelectDistro={(id) => {
-              setSelectedDistro(id as DistributionId);
-              if (id === 'ubuntu' || id === 'ubuntu-kde-epiphany') setSelectedDesktop('ubuntu-kde');
-              else if (id === 'debian' || id === 'debian-firefox') setSelectedDesktop('kde-plasma');
-              else if (id === 'arch-kde') setSelectedDesktop('arch-kde');
-              else if (id === 'opensuse-tumbleweed-kde') setSelectedDesktop('opensuse-tumbleweed-kde');
-              else if (id === 'fedora-kde') setSelectedDesktop('fedora-kde');
-              else if (id === 'alpine-kde') setSelectedDesktop('alpine-kde');
-              setCurrentPage('desktops');
+              const distroId = id as DistributionId;
+              setSelectedDistro(distroId);
+              setSelectedDesktop(resolveKdeDesktop(distroId));
+              handleLaunch(distroId);
             }}
             manifests={manifests}
           />
@@ -221,14 +227,9 @@ export const App: React.FC = () => {
             selectedDistro={selectedDistro}
             onSelect={(id) => {
               setSelectedDistro(id);
-              if (id === 'ubuntu' || id === 'ubuntu-kde-epiphany') setSelectedDesktop('ubuntu-kde');
-              else if (id === 'debian' || id === 'debian-firefox') setSelectedDesktop('kde-plasma');
-              else if (id === 'arch-kde') setSelectedDesktop('arch-kde');
-              else if (id === 'opensuse-tumbleweed-kde') setSelectedDesktop('opensuse-tumbleweed-kde');
-              else if (id === 'fedora-kde') setSelectedDesktop('fedora-kde');
-              else if (id === 'alpine-kde') setSelectedDesktop('alpine-kde');
+              setSelectedDesktop(resolveKdeDesktop(id));
             }}
-            onProceed={() => setCurrentPage('desktops')}
+            onProceed={() => handleLaunch()}
           />
         )}
 

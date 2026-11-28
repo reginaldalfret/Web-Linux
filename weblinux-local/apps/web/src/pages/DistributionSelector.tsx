@@ -22,7 +22,7 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({
         <div>
           <div className="flex items-center gap-2 text-purple-400 text-xs font-semibold uppercase tracking-wider mb-2">
             <Layers className="w-4 h-4" />
-            <span>Step 1 of 2: Distribution Selection</span>
+            <span>Distribution Selection</span>
           </div>
           <h1 className="text-3xl font-bold text-white tracking-tight">
             Choose Linux Distribution
@@ -36,7 +36,7 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({
           onClick={onProceed}
           className="mt-4 md:mt-0 flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 shadow-lg shadow-purple-600/20 active:scale-95 transition-all cursor-pointer self-start md:self-auto"
         >
-          <span>Configure Desktop</span>
+          <span>Launch KDE Desktop</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>
