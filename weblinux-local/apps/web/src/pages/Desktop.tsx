@@ -145,12 +145,32 @@ export const Desktop: React.FC<DesktopProps> = ({
     >
       {/* Top OS Control Bar */}
       <div className="bg-[#0e111a] border-b border-white/10 px-4 py-2 flex items-center justify-between z-30 select-none">
-        {/* Left: Distro Name */}
+        {/* Left: Distro Logo & Name */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+            <img
+              src={
+                ({
+                  'debian-firefox': '/branding/debian/debian-swirl.svg',
+                  'ubuntu-kde-epiphany': '/branding/ubuntu/ubuntu-logo.svg',
+                  'arch-kde': '/branding/arch/archlinux-logo.svg',
+                  'opensuse-tumbleweed-kde': '/branding/opensuse/logo-square.svg',
+                  'fedora-kde': '/branding/fedora/fedora-logo.svg',
+                  'alpine-kde': '/branding/alpine/alpine-icon.svg',
+                } as Record<string, string>)[manifest.id] ?? '/branding/debian/debian-swirl.svg'
+              }
+              alt=""
+              className="w-4 h-4 object-contain shrink-0"
+            />
             <span className="font-bold text-xs tracking-tight text-white font-['JetBrains_Mono']">
-              {manifest.name}
+              {({
+                'debian-firefox': 'Debian Linux',
+                'ubuntu-kde-epiphany': 'Ubuntu Linux',
+                'arch-kde': 'Arch Linux',
+                'opensuse-tumbleweed-kde': 'openSUSE Tumbleweed',
+                'fedora-kde': 'Fedora Linux',
+                'alpine-kde': 'Alpine Linux',
+              } as Record<string, string>)[manifest.id] ?? manifest.name}
             </span>
           </div>
         </div>
