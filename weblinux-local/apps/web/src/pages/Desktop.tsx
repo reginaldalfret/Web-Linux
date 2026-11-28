@@ -64,10 +64,7 @@ export const Desktop: React.FC<DesktopProps> = ({
       stage.style.display = 'block';
 
       if (bar) {
-        bar.style.position = 'relative';
-        bar.style.opacity = '1';
-        bar.style.pointerEvents = 'auto';
-        host.appendChild(bar);
+        bar.style.display = 'none';
       }
 
       host.appendChild(stage);
@@ -148,7 +145,7 @@ export const Desktop: React.FC<DesktopProps> = ({
     >
       {/* Top OS Control Bar */}
       <div className="bg-[#0e111a] border-b border-white/10 px-4 py-2 flex items-center justify-between z-30 select-none">
-        {/* Left: Distro & Desktop Badge */}
+        {/* Left: Distro Name */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -156,36 +153,10 @@ export const Desktop: React.FC<DesktopProps> = ({
               {manifest.name}
             </span>
           </div>
-          <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20">
-            {desktop}
-          </span>
-          <span className="text-xs text-slate-400 hidden sm:inline">
-            Uptime: {Math.floor(runtimeStatus.uptimeSeconds / 60)}m {runtimeStatus.uptimeSeconds % 60}s
-          </span>
         </div>
 
-        {/* Center: System Telemetry */}
-        <div className="hidden md:flex items-center gap-4 text-xs font-mono text-slate-400">
-          <div className="flex items-center gap-1.5">
-            <Cpu className="w-3.5 h-3.5 text-purple-400" />
-            <span>{runtimeStatus.allocatedMemoryMB} MiB RAM</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
-            <span>OPFS ext4: RW</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {runtimeStatus.networkConnected ? (
-              <Wifi className="w-3.5 h-3.5 text-emerald-400" />
-            ) : (
-              <WifiOff className="w-3.5 h-3.5 text-slate-400" />
-            )}
-            <span>{runtimeStatus.networkConnected ? 'Relay Active' : 'Offline'}</span>
-          </div>
-        </div>
-
-        {/* Right: Quick OS Action Buttons */}
-        <div className="flex items-center gap-1 sm:gap-2">
+        {/* Right: Essential OS Action Buttons */}
+        <div className="flex items-center gap-2">
           {/* Terminal Console Toggle */}
           <button
             onClick={() => setIsTerminalOpen(!isTerminalOpen)}
@@ -198,19 +169,6 @@ export const Desktop: React.FC<DesktopProps> = ({
           >
             <Terminal className="w-4 h-4" />
             <span className="hidden sm:inline">Shell</span>
-          </button>
-
-          {/* Audio Toggle */}
-          <button
-            onClick={() => setIsAudioEnabled(!isAudioEnabled)}
-            className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 text-xs transition-all cursor-pointer"
-            title={isAudioEnabled ? 'Mute Sound' : 'Enable Sound'}
-          >
-            {isAudioEnabled ? (
-              <Volume2 className="w-4 h-4 text-emerald-400" />
-            ) : (
-              <VolumeX className="w-4 h-4 text-slate-400" />
-            )}
           </button>
 
           {/* Fullscreen Toggle */}
@@ -244,13 +202,6 @@ export const Desktop: React.FC<DesktopProps> = ({
         onClick={handlePointerLock}
         className="relative flex-1 min-h-0 w-full flex flex-col items-stretch justify-start bg-black overflow-hidden select-none cursor-default"
       >
-        {/* Overlay Helper Badge */}
-        <div className="absolute top-4 left-4 z-20 pointer-events-none">
-          <div className="px-3 py-1.5 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 text-[11px] text-slate-300 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span>Click inside desktop to focus keyboard input</span>
-          </div>
-        </div>
 
         {/* Initializing / Loading Overlay over canvas while Wayland or Plasma is spinning up */}
         {!runtimeStatus.waylandActive && runtimeStatus.state !== 'running' && (
