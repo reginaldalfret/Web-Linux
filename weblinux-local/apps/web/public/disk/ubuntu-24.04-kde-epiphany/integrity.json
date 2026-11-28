@@ -1,9 +1,8 @@
 {
-  "distributionId": "ubuntu-24.04-kde-epiphany",
   "totalChunks": 3584,
-  "nonZeroChunks": 1892,
-  "bootChunks": 52,
-  "fullImageSha256": "a37cf7ae622761048399284451206b82505b515fb18275388f84f87fe1a8b2dc",
+  "nonZeroChunks": 1905,
+  "bootChunks": 64,
+  "fullImageSha256": "fdd8b94e2dba6066ec5024b0002a3555f9931142617873e6049632b84ce87b83",
   "imageSizeBytes": 3758096384,
   "pieceSizeBytes": 1048576
 }
