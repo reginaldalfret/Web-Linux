@@ -496,7 +496,7 @@
   // What the screen should be now: [width, height, scale].
   const wantedSize = () => {
     let w, h;
-    if (document.fullscreenElement) {
+    if (document.fullscreenElement === stage) {
       w = window.innerWidth;
       h = window.innerHeight;
     } else if (fixedSize) {
@@ -509,8 +509,8 @@
         const pbox = parent.getBoundingClientRect();
         const barEl = document.getElementById("rv-bar");
         const barH = (barEl && barEl.parentElement === parent) ? barEl.getBoundingClientRect().height : 0;
-        w = Math.floor(sbox.width || pbox.width || window.innerWidth);
-        h = Math.floor((sbox.height > 100 ? sbox.height : (pbox.height - barH)) || (window.innerHeight - pbox.top - barH));
+        w = Math.floor(pbox.width || sbox.width || window.innerWidth);
+        h = Math.floor((pbox.height > 100 ? (pbox.height - barH) : sbox.height) || (window.innerHeight - pbox.top - barH));
       } else {
         // All of the window's width (less the page's margins) and the rest of its height below the bar.
         const box = stage.getBoundingClientRect();
