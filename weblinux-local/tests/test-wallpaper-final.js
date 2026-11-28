@@ -35,18 +35,18 @@ const DISTRO_CONFIGS = {
   'debian-firefox': {
     shortName: 'debian',
     canonicalId: 'debian-kde',
-    selectorText: 'Debian GNU/Linux 13 (Trixie)',
+    selectorText: 'Debian GNU/Linux 13 (Trixie) KDE Plasma',
     expectedWallpaper: 'debian-trixie-logo-wallpaper.png',
     desktopWaitMs: 120000,
-    rebootWaitMs: 90000,
+    rebootWaitMs: 120000,
   },
   'ubuntu-kde-epiphany': {
     shortName: 'ubuntu',
     canonicalId: 'ubuntu-kde',
-    selectorText: 'Ubuntu 24.04.5 LTS KDE',
+    selectorText: 'Ubuntu 24.04.5 LTS KDE Plasma',
     expectedWallpaper: 'ubuntu-2404-logo-wallpaper.png',
-    desktopWaitMs: 120000,
-    rebootWaitMs: 90000,
+    desktopWaitMs: 165000,
+    rebootWaitMs: 120000,
   },
   'arch-kde': {
     shortName: 'arch',
@@ -54,7 +54,7 @@ const DISTRO_CONFIGS = {
     selectorText: 'Arch Linux RISC-V (Community Port + KDE Plasma 6)',
     expectedWallpaper: 'arch-linux-logo-wallpaper.png',
     desktopWaitMs: 135000,
-    rebootWaitMs: 95000,
+    rebootWaitMs: 120000,
   },
   'opensuse-tumbleweed-kde': {
     shortName: 'opensuse',
@@ -62,7 +62,7 @@ const DISTRO_CONFIGS = {
     selectorText: 'openSUSE Tumbleweed RISC-V (KDE Plasma 6)',
     expectedWallpaper: 'opensuse-tumbleweed-logo-wallpaper.png',
     desktopWaitMs: 160000,
-    rebootWaitMs: 110000,
+    rebootWaitMs: 120000,
   },
   'fedora-kde': {
     shortName: 'fedora',
@@ -70,7 +70,7 @@ const DISTRO_CONFIGS = {
     selectorText: 'Fedora 45 RISC-V (Community Build + KDE Plasma 6)',
     expectedWallpaper: 'fedora-45-logo-wallpaper.png',
     desktopWaitMs: 150000,
-    rebootWaitMs: 105000,
+    rebootWaitMs: 120000,
   },
   'alpine-kde': {
     shortName: 'alpine',
@@ -78,7 +78,7 @@ const DISTRO_CONFIGS = {
     selectorText: 'Alpine Linux',
     expectedWallpaper: 'alpine-324-logo-wallpaper.png',
     desktopWaitMs: 135000,
-    rebootWaitMs: 95000,
+    rebootWaitMs: 120000,
   },
 };
 
@@ -173,7 +173,7 @@ async function waitForKdeDesktopCanvas(page, distroId, maxWaitMs) {
           (lastCanvas.uniqueBuckets >= 80 && lastCanvas.lumaMean >= 45);
         const fallbackElapsed = Date.now() - start >= 75000 && lastHost.frames >= 30;
 
-        const minSettleElapsed = Date.now() - start >= 85000;
+        const minSettleElapsed = Date.now() - start >= 100000;
         if (hasPlasmaDesktopWindow || (minSettleElapsed && (nonKsplashFrame || fallbackElapsed))) {
           // Brief settle for wallpaper + panel paint stabilization
           await page.waitForTimeout(5000);

@@ -617,18 +617,18 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         }, 25000);
         const chrootTarget =
           options.desktop === 'ubuntu-kde' ? 'ubuntu-kde' :
-          options.desktop === 'arch-kde' ? 'arch-root' :
-          options.desktop === 'opensuse-tumbleweed-kde' ? 'opensuse-root' :
-          options.desktop === 'fedora-kde' ? 'fedora-root' :
-          options.desktop === 'alpine-kde' ? 'alpine-root' : 'debian';
+          options.desktop === 'arch-kde' ? 'arch-kde' :
+          options.desktop === 'opensuse-tumbleweed-kde' ? 'opensuse-kde' :
+          options.desktop === 'fedora-kde' ? 'fedora-kde' :
+          options.desktop === 'alpine-kde' ? 'alpine-kde' : 'debian';
         setTimeout(() => {
           if (this.activeOs && this.status.shellReady) {
             this.runCommand(
-              `${chrootTarget} /bin/sh -c '[ -x /usr/local/bin/weblinux-branding-v2-autostart ] && nohup /usr/local/bin/weblinux-branding-v2-autostart >/tmp/weblinux-branding-v2.log 2>&1 </dev/null &'`,
-              8000
+              `${chrootTarget} /usr/local/bin/weblinux-branding-v2-autostart`,
+              70000
             ).catch(() => {});
           }
-        }, 35000);
+        }, 30000);
       } else if (options.desktop === 'cli' || options.manifest.id === 'ubuntu') {
         setTimeout(() => {
           if (this.status.state === 'booting' || this.status.state === 'shell_ready') {

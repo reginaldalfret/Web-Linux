@@ -143,6 +143,13 @@ cat > "${MNT}/usr/share/wallpapers/${WALL_ID}/metadata.json" <<EOF
 }
 EOF
 
+if [ "$DISTRO" = "ubuntu" ] && [ -f "${MNT}/usr/share/plasma/look-and-feel/org.ubuntu.noble.desktop/contents/defaults" ]; then
+  sed -i "s|^Image=UbuntuNoble$|Image=${WALL_ID}|" "${MNT}/usr/share/plasma/look-and-feel/org.ubuntu.noble.desktop/contents/defaults"
+fi
+if [ "$DISTRO" = "ubuntu" ] && [ -f "${MNT}/usr/share/plasma/look-and-feel/org.ubuntu.noble.desktop/contents/layouts/org.kde.plasma.desktop-layout.js" ]; then
+  sed -i "s|/usr/share/wallpapers/UbuntuNoble/contents/images/3840x2160.png|/usr/share/wallpapers/${WALL_ID}/contents/images/${PNG_FILE}|g" "${MNT}/usr/share/plasma/look-and-feel/org.ubuntu.noble.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"
+fi
+
 cp -f "$APPLY_SRC" "${MNT}/usr/local/bin/weblinux-apply-kde-branding"
 chmod 0755 "${MNT}/usr/local/bin/weblinux-apply-kde-branding"
 cp -f "$PROBE_SRC" "${MNT}/usr/local/bin/weblinux-verify-compositor-readiness"

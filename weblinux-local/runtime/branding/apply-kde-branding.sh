@@ -491,26 +491,26 @@ apply_live_wallpaper() {
   [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] || return 0
 
   _js_path=$(printf '%s' "$_wp_path" | sed 's/\\/\\\\/g; s/"/\\"/g')
-  _js_script="var allDesktops = desktops(); for (var i = 0; i < allDesktops.length; i++) { var d = allDesktops[i]; d.wallpaperPlugin = \"org.kde.image\"; d.currentConfigGroup = [\"Wallpaper\", \"org.kde.image\", \"General\"]; d.writeConfig(\"Image\", \"file://${_js_path}\"); }"
+  _js_script="var allDesktops = desktops(); for (var i = 0; i < allDesktops.length; i++) { var d = allDesktops[i]; if (d.wallpaperPlugin !== \"org.kde.image\") { d.wallpaperPlugin = \"org.kde.image\"; } d.currentConfigGroup = [\"Wallpaper\", \"org.kde.image\", \"General\"]; d.writeConfig(\"Image\", \"file://${_js_path}\"); }"
 
   if [ "$PLASMA_MAJOR" -eq 5 ]; then
-    if command -v qdbus >/dev/null 2>&1; then
+    if command -v dbus-send >/dev/null 2>&1; then
+      if [ "$DRY_RUN" -eq 1 ]; then
+        log_info "[dry-run] dbus-send --session --type=method_call --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript <plasma5-wallpaper-script>"
+      else
+        dbus-send --session --type=method_call --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:${_js_script}" >/dev/null 2>&1 || true
+      fi
+    elif command -v qdbus >/dev/null 2>&1; then
       if [ "$DRY_RUN" -eq 1 ]; then
         log_info "[dry-run] qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript <plasma5-wallpaper-script>"
       else
-        qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$_js_script" >/dev/null 2>&1 || true
+        timeout 10 qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$_js_script" >/dev/null 2>&1 || true
       fi
     elif command -v qdbus-qt5 >/dev/null 2>&1; then
       if [ "$DRY_RUN" -eq 1 ]; then
         log_info "[dry-run] qdbus-qt5 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript <plasma5-wallpaper-script>"
       else
-        qdbus-qt5 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$_js_script" >/dev/null 2>&1 || true
-      fi
-    elif command -v dbus-send >/dev/null 2>&1; then
-      if [ "$DRY_RUN" -eq 1 ]; then
-        log_info "[dry-run] dbus-send --session --type=method_call --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript <plasma5-wallpaper-script>"
-      else
-        dbus-send --session --type=method_call --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:${_js_script}" >/dev/null 2>&1 || true
+        timeout 10 qdbus-qt5 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$_js_script" >/dev/null 2>&1 || true
       fi
     fi
   else
@@ -742,7 +742,7 @@ if [ "$REPLACED_COUNT" -gt 0 ]; then
   apply_live_wallpaper "$WALLPAPER_PATH"
 elif [ "$ALREADY_SET_COUNT" -gt 0 ] && [ "$PRESERVED_COUNT" -eq 0 ]; then
   WALLPAPER_ACTION="already_applied"
-  if [ "$FORCE" -eq 1 ] || [ ! -f "$MARKER_V2" ]; then
+  if [ "$PLASMA_MAJOR" -ne 5 ] && { [ "$FORCE" -eq 1 ] || [ ! -f "$MARKER_V2" ]; }; then
     apply_live_wallpaper "$WALLPAPER_PATH"
   fi
 fi
