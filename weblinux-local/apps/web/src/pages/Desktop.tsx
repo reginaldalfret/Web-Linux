@@ -151,13 +151,13 @@ export const Desktop: React.FC<DesktopProps> = ({
             <img
               src={
                 ({
-                  'debian-firefox': '/branding/debian/debian-swirl.svg',
+                  'debian-firefox': '/branding/debian/debian-logo-red.svg',
                   'ubuntu-kde-epiphany': '/branding/ubuntu/ubuntu-logo.svg',
                   'arch-kde': '/branding/arch/archlinux-logo.svg',
                   'opensuse-tumbleweed-kde': '/branding/opensuse/logo-square.svg',
                   'fedora-kde': '/branding/fedora/fedora-logo.svg',
                   'alpine-kde': '/branding/alpine/alpine-icon.svg',
-                } as Record<string, string>)[manifest.id] ?? '/branding/debian/debian-swirl.svg'
+                } as Record<string, string>)[manifest.id] ?? '/branding/debian/debian-logo-red.svg'
               }
               alt=""
               className="w-4 h-4 object-contain shrink-0"
