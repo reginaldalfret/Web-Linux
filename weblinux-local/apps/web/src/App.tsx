@@ -66,9 +66,14 @@ export const App: React.FC = () => {
     });
 
     let logQueue: string[] = [];
+    let serialBuffer = '';
     let logFlushTimer: ReturnType<typeof setTimeout> | null = null;
     const flushLogs = () => {
       logFlushTimer = null;
+      if (serialBuffer.length > 0) {
+        logQueue.push(serialBuffer);
+        serialBuffer = '';
+      }
       if (logQueue.length === 0) return;
       const batch = logQueue;
       logQueue = [];
@@ -81,7 +86,22 @@ export const App: React.FC = () => {
     };
 
     const unsubLogs = adapter.onLogMessage(msg => {
-      logQueue.push(msg);
+      if (msg.startsWith('[')) {
+        if (serialBuffer.length > 0) {
+          logQueue.push(serialBuffer);
+          serialBuffer = '';
+        }
+        logQueue.push(msg);
+      } else {
+        serialBuffer += msg.replace(/\r\n/g, '\n').replace(/\r/g, '');
+        if (serialBuffer.includes('\n')) {
+          const parts = serialBuffer.split('\n');
+          serialBuffer = parts.pop() ?? '';
+          for (const part of parts) {
+            if (part.length > 0) logQueue.push(part);
+          }
+        }
+      }
       if (logFlushTimer === null) {
         logFlushTimer = setTimeout(flushLogs, 120);
       }
@@ -218,10 +238,7 @@ export const App: React.FC = () => {
       {/* Navbar: hidden when in active full desktop session */}
       {currentPage !== 'desktop' && (
         <Navbar
-          currentPage={currentPage}
           onNavigate={(page) => setCurrentPage(page)}
-          onLaunch={handleLaunch}
-          runtimeState={runtimeStatus.state}
         />
       )}
 
@@ -267,23 +284,23 @@ export const App: React.FC = () => {
         {(currentPage === 'boot' || currentPage === 'desktop') && (
           <div className="relative flex-1 min-h-0 w-full h-full flex flex-col overflow-hidden">
             {currentPage === 'boot' && (
-              <div className="absolute inset-0 z-50 bg-[#090a0f] overflow-y-auto">
+              <div className="absolute inset-0 z-50 bg-[#0b0c10] bg-[radial-gradient(ellipse_at_top,_rgba(10,132,255,0.14),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(191,90,242,0.10),_transparent_55%)] overflow-y-auto">
                 <BootScreen
                   manifest={currentManifest}
-                  desktop={selectedDesktop}
-                  runtimeStatus={runtimeStatus}
                   logs={logs}
                   onCancel={handleShutdown}
                 />
               </div>
             )}
-            <Desktop
-              manifest={currentManifest}
-              desktop={selectedDesktop}
-              runtimeStatus={runtimeStatus}
-              onShutdown={handleShutdown}
-              logs={logs}
-            />
+            <div className={currentPage === 'boot' ? 'invisible pointer-events-none flex-1 min-h-0' : 'flex-1 min-h-0 w-full h-full'}>
+              <Desktop
+                manifest={currentManifest}
+                desktop={selectedDesktop}
+                runtimeStatus={runtimeStatus}
+                onShutdown={handleShutdown}
+                logs={logs}
+              />
+            </div>
           </div>
         )}
 

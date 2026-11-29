@@ -1,5 +1,5 @@
 import React from 'react';
-import { Terminal, Shield, Scale, ExternalLink } from 'lucide-react';
+import { Shield, Scale, ExternalLink } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   return (
@@ -8,9 +8,12 @@ export const Footer: React.FC = () => {
         {/* Project info */}
         <div className="space-y-3 md:col-span-1">
           <div className="flex items-center gap-2">
-            <Terminal className="w-5 h-5 text-purple-400" />
-            <span className="font-bold text-white tracking-tight text-sm font-['JetBrains_Mono']">
-              WebLinux<span className="text-purple-400">.local</span>
+            <img src="/logo.jpg" alt="Web Linux" className="w-6 h-6 rounded-md object-cover border border-white/[0.12]" />
+            <span className="font-semibold tracking-tight text-sm font-sans">
+              <span className="text-white/95">Web </span>
+              <span className="bg-gradient-to-r from-[#0a84ff] via-[#30d158] to-[#ff453a] bg-clip-text text-transparent">
+                Linux
+              </span>
             </span>
           </div>
           <p className="text-slate-400 leading-relaxed">
