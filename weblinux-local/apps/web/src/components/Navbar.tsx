@@ -25,9 +25,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           <div className="w-12 h-12 shrink-0">
             <img
-              src="/logo.jpg"
+              src="/logo.png"
               alt="Web Linux"
-              className="w-full h-full object-contain mix-blend-lighten group-hover:scale-105 transition-transform"
+              className="w-full h-full object-contain group-hover:scale-105 transition-transform"
             />
           </div>
           <span className="font-semibold text-2xl sm:text-3xl tracking-tight font-sans">

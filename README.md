@@ -1,103 +1,75 @@
-# WebLinux Local
+<p align="center">
+  <img src="weblinux-local/apps/web/public/logo.png" alt="Web Linux Logo" width="140" />
+</p>
 
-> **"Your Linux. Your Browser. No Installation."**
+<h1 align="center">Web Linux</h1>
 
-A public, client-side operating system platform that allows anyone to launch a genuine graphical Linux desktop directly inside a modern web browser without installing Linux, creating an account, paying for cloud VMs, or configuring hypervisors.
+<p align="center">
+  <strong>Your Linux. Your Browser. No Installation.</strong>
+</p>
 
-Execution occurs 100% locally on the visitor's computer via WebAssembly, WebGL2/WebGPU, and the Origin Private File System (OPFS).
+A client-side operating system platform that lets anyone launch genuine graphical Linux desktops directly inside a modern web browser — without installing Linux, creating an account, paying for cloud VMs, or configuring hypervisors.
+
+Execution occurs 100% locally on the visitor's computer via WebAssembly, WebGL2/WebGPU, and the Origin Private File System (OPFS), wrapped in a macOS-inspired glassmorphic UI.
 
 ---
 
 ## 1. Architectural Highlights
 
 - **Linux Kernel (`wasm64_nommu`):** Linux kernel compiled to 64-bit WebAssembly based on Joel Severin's `linux-wasm` with custom patches for atomic synchronization, signal frames, and sound devices.
-- **Process Concurrency:** Multi-threaded process model where every task runs in a Web Worker sharing a single 4–16 GiB `SharedArrayBuffer` via `Atomics.wait`/`notify`.
-- **RISC-V 64 JIT Translation (`rv`):** Executes unmodified Debian `riscv64` ELF packages via a fast RISC-V user-mode JIT translator that translates hot execution regions into native WebAssembly modules and caches them across visits (`jitcache.bin`).
-- **Native WebAssembly Desktop Shell:** KDE Plasma 6 (`plasmashell`), Qt 6.8, and KDE Frameworks 6 run directly as native WebAssembly binaries with zero emulation latency for the window shell.
-- **Wayland Window Compositor (`wlserver`):** Full JavaScript-based Wayland compositor that drives window surfaces, pointer events, XKB keyboard layout translation, and clipboard synchronization to a WebGL2 canvas.
-- **Persistent Storage Subsystem:** Ext4 filesystem images divided into 1 MiB chunked blocks, fetched on-demand and persisted inside the browser's Origin Private File System (OPFS). User home directory (`/root`) survives page reloads and browser restarts.
+- **Process Concurrency:** Multi-threaded process model where every task runs in a Web Worker sharing a single `SharedArrayBuffer` via `Atomics.wait`/`notify`.
+- **RISC-V 64 JIT Translation (`rv`):** Executes unmodified `riscv64` ELF packages via a fast RISC-V user-mode JIT translator that compiles hot execution regions into native WebAssembly modules and caches them across visits (`jitcache.bin`).
+- **Native WebAssembly Desktop Shell:** KDE Plasma (`plasmashell`), Qt 6, and KDE Frameworks run directly with hardware-accelerated rendering.
+- **Wayland Window Compositor (`wlserver`):** JavaScript-based Wayland compositor driving window surfaces, pointer events, XKB keyboard layout translation, and clipboard synchronization to a WebGL2/WebGPU canvas.
+- **Persistent Storage Subsystem:** Ext4 filesystem images divided into 1 MiB chunked blocks, fetched on-demand and persisted inside the browser's Origin Private File System (OPFS). User data survives page reloads and browser restarts.
 
 ---
 
-## 2. Linux Distribution Catalogue
+## 2. Supported Distributions
 
-| Distribution | Architecture | Default Desktop | Validation Status | Notes |
-|---|---|---|---|---|
-| **Debian (Trixie)** | `riscv64` | KDE Plasma 6 | **Validated (Active)** | Full pre-built package set, native Plasma 6 desktop, IceWM, and terminal tools. |
-| **Ubuntu (24.04 LTS)** | `riscv64` | IceWM | **Experimental Port** | Active investigation into minimal rootfs NOMMU compatibility. |
-| **Fedora 41** | `riscv64` | IceWM | **Experimental Port** | RPM package manager and glibc NOMMU testing in progress. |
-| **Arch Linux** | `riscv64` | IceWM | **Experimental Port** | Rolling release port and pacman hook testing. |
-| **WebLinux Security Lab** | `riscv64` | IceWM | **Experimental Port** | Unofficial custom security-lab evaluation image based on verified Debian baseline. |
-
----
-
-## 3. Desktop Environments
-
-1. **KDE Plasma 6 (Primary Complete Desktop):**
-   Full desktop environment with Kickoff launcher, Dolphin file manager, Konsole terminal, Kate text editor, and System Settings.
-2. **IceWM (Lightweight Desktop):**
-   Fast, minimal resource footprint X11/Wayland desktop environment for lower-spec hardware or rapid boot.
-3. **XFCE & GNOME:**
-   Future roadmap targets undergoing compatibility evaluation.
+| Distribution | Architecture | Desktop Environment | Notes |
+|---|---|---|---|
+| **Debian Linux** | `riscv64` | KDE Plasma | Stable, reliable, universal baseline with full package support. |
+| **Ubuntu Linux** | `riscv64` | KDE Plasma | Popular, easy-to-use desktop with Konsole, Dolphin, and Epiphany. |
+| **Arch Linux** | `riscv64` | KDE Plasma | Minimal, cutting-edge rolling-release environment. |
+| **openSUSE Tumbleweed** | `riscv64` | KDE Plasma | Rolling, feature-rich distribution with Geeko branding. |
+| **Fedora Linux** | `riscv64` | KDE Plasma | Modern, developer-friendly RPM-based desktop. |
+| **Alpine Linux** | `riscv64` | KDE Plasma | Lightweight, musl-based, security-focused environment. |
 
 ---
 
-## 4. Repository Layout
+## 3. Repository Layout
 
-```
-weblinux-local/
+```text
+Web-Linux/
 │
-├── apps/
-│   └── web/                     # React + Vite + TypeScript frontend
-│       ├── src/
-│       │   ├── pages/           # Landing, Compatibility, Distros, Desktop, Storage, Docs
-│       │   ├── components/      # Navbar, Footer, TerminalDrawer, Controls
-│       │   ├── runtime/         # Frontend runtime types and integration hooks
-│       │   └── styles/          # Dark premium styling & Tailwind CSS
-│       └── public/
-│           ├── manifests/       # Distribution metadata specifications
-│           └── runtime/         # Compiled kernel (wasm), initrd, and runtime adapters
+├── weblinux-local/
+│   ├── apps/
+│   │   └── web/                 # React + Vite + TypeScript frontend (macOS glassmorphic UI)
+│   │       ├── src/
+│   │       │   ├── pages/       # Landing, BootScreen, Desktop, Compatibility, Storage, Docs
+│   │       │   ├── components/  # AuroraBackdrop, Navbar, Footer
+│   │       │   ├── utils/       # Distro branding & icon mapping
+│   │       │   └── styles/      # Tailwind CSS styling
+│   │       └── public/
+│   │           ├── branding/    # Distro SVG logos & wallpapers
+│   │           ├── manifests/   # Distribution metadata specifications
+│   │           └── disk/        # Chunked ext4 filesystem manifests
+│   ├── runtime/                 # WasmLinuxAdapter, OPFS manager, boot & display bridges
+│   ├── docs/                    # Architecture & GPL-2.0 licensing documentation
+│   └── tests/                   # Automated manifest, boot, and desktop verification tests
 │
-├── runtime/
-│   ├── adapters/                # WasmLinuxAdapter (IRuntimeAdapter implementation)
-│   ├── boot/                    # Kernel boot parameters and hardware pre-flight
-│   ├── filesystem/              # OpfsManager (OPFS block device & disaster recovery)
-│   └── display/                 # WebGL2 surface presentation & Wayland canvas bridge
-│
-├── distributions/
-│   ├── debian/                  # Debian riscv64 rootfs and build definitions
-│   ├── ubuntu/                  # Ubuntu port tracking
-│   ├── fedora/                  # Fedora port tracking
-│   ├── arch/                    # Arch port tracking
-│   └── kali-lab/                # Security lab package manifest
-│
-├── image-builder/
-│   ├── manifests/               # Distribution manifests schema
-│   ├── scripts/                 # Chunking and image creation scripts
-│   └── validation/              # Automated integrity verification
-│
-├── infrastructure/
-│   ├── cdn/                     # Chunk distribution and caching policy
-│   ├── hosting/                 # Static web server configuration (COOP/COEP headers)
-│   └── networking/              # Restricted WebSocket relay & abuse prevention
-│
-├── tests/                       # Automated manifest and boot pre-flight tests
-│
-├── docs/
-│   ├── ARCHITECTURE.md          # Comprehensive architecture decision record
-│   └── LICENSING.md             # Complete GPL-2.0 compliance and legal audit
-│
-└── README.md
+└── upstream-rvwasm/             # Kernel, rv JIT, wlserver Wayland compositor, & WebGPU/vrend
 ```
 
 ---
 
-## 5. Getting Started
+## 4. Getting Started
 
 ### Prerequisites
 
 - Node.js 18+ (tested on Node v24)
-- Recent desktop browser: Google Chrome, Microsoft Edge, or Brave Browser (for SharedArrayBuffer & OPFS support)
+- Recent desktop browser: Google Chrome, Microsoft Edge, or Brave Browser (for `SharedArrayBuffer` & OPFS support)
 
 ### Development Setup
 
@@ -114,17 +86,15 @@ weblinux-local/
 3. **Open in browser:**
    Navigate to `http://localhost:3000`
 
-### Automated Tests
+### Build Web Frontend
 
-Run the test suite:
 ```bash
-npm test
-node weblinux-local/tests/boot-preflight.test.js
+npm --prefix weblinux-local/apps/web run build
 ```
 
 ---
 
-## 6. Licensing & Attribution
+## 5. Licensing & Attribution
 
 - **rvwasm Foundation:** GPL-2.0-or-later. Copyright (c) 2026 Swap (`https://plasmaontheweb.com`).
 - **linux-wasm:** GPL-2.0-only. Copyright (c) Joel Severin (`https://github.com/joelseverin/linux-wasm`).
@@ -132,4 +102,4 @@ node weblinux-local/tests/boot-preflight.test.js
 - **Berkeley SoftFloat 3:** BSD-3-Clause.
 - **Musl Libc & Mesa:** MIT.
 - **KDE Plasma & Qt:** LGPL-2.1/3.0 & GPL-2.0/3.0.
-- Complete licensing compliance obligations, source distribution notices, and trademark separation terms are detailed in [docs/LICENSING.md](docs/LICENSING.md).
+- Complete licensing compliance obligations, source distribution notices, and trademark separation terms are detailed in [weblinux-local/docs/LICENSING.md](weblinux-local/docs/LICENSING.md).
