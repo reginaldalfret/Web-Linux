@@ -65,13 +65,34 @@ export const App: React.FC = () => {
       }
     });
 
+    let logQueue: string[] = [];
+    let logFlushTimer: ReturnType<typeof setTimeout> | null = null;
+    const flushLogs = () => {
+      logFlushTimer = null;
+      if (logQueue.length === 0) return;
+      const batch = logQueue;
+      logQueue = [];
+      setLogs(prev => {
+        const next = prev.length + batch.length > 301
+          ? [...prev.slice(-(301 - Math.min(batch.length, 301))), ...batch.slice(-301)]
+          : [...prev, ...batch];
+        return next;
+      });
+    };
+
     const unsubLogs = adapter.onLogMessage(msg => {
-      setLogs(prev => [...prev.slice(-300), msg]);
+      logQueue.push(msg);
+      if (logFlushTimer === null) {
+        logFlushTimer = setTimeout(flushLogs, 120);
+      }
     });
 
     return () => {
       unsubStatus();
       unsubLogs();
+      if (logFlushTimer !== null) {
+        clearTimeout(logFlushTimer);
+      }
     };
   }, []);
 

@@ -20,14 +20,21 @@ export const BootScreen: React.FC<BootScreenProps> = ({
   const logEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    logEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
   }, [logs]);
 
-  // Derive stage of boot sequence
-  const isKernelLoading = logs.some(l => l.includes('Compiling kernel module'));
-  const isInitrdLoading = logs.some(l => l.includes('Loading root filesystem'));
-  const isKernelRunning = logs.some(l => l.includes('Launching kernel workers') || l.includes('System Online'));
-  const isWaylandStarting = logs.some(l => l.includes('wlserver') || l.includes('Wayland') || l.includes('System Online'));
+  // Derive stage of boot sequence in a single pass
+  let isKernelLoading = false;
+  let isInitrdLoading = false;
+  let isKernelRunning = false;
+  let isWaylandStarting = false;
+  for (let i = 0; i < logs.length; i++) {
+    const l = logs[i];
+    if (!isKernelLoading && l.includes('Compiling kernel module')) isKernelLoading = true;
+    if (!isInitrdLoading && l.includes('Loading root filesystem')) isInitrdLoading = true;
+    if (!isKernelRunning && (l.includes('Launching kernel workers') || l.includes('System Online'))) isKernelRunning = true;
+    if (!isWaylandStarting && (l.includes('wlserver') || l.includes('Wayland') || l.includes('System Online'))) isWaylandStarting = true;
+  }
 
   return (
     <div className="max-w-5xl mx-auto px-4 lg:px-8 py-12">
