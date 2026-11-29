@@ -309,7 +309,8 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         options.desktop === 'fedora-kde' ||
         options.desktop === 'alpine-kde';
 
-      let bootCmdline = `maxcpus=3 nohz_full=0,2-63 rcu_nocbs=0,2-63 root=/dev/ram0 rootfstype=ramfs init=/init console=hvc console=ttyS0 epoch=${epoch} rvtab=${this.tabId} term=120x30 wasm_pool=${pool} mem=${memoryMB}M wasm_cache_max=256 distro=${options.manifest.id}`;
+      const guestCpus = Math.min(4, Math.max(3, pool));
+      let bootCmdline = `maxcpus=${guestCpus} nohz_full=0,2-63 rcu_nocbs=0,2-63 root=/dev/ram0 rootfstype=ramfs init=/init console=hvc console=ttyS0 epoch=${epoch} rvtab=${this.tabId} term=120x30 wasm_pool=${pool} mem=${memoryMB}M wasm_cache_max=256 distro=${options.manifest.id}`;
 
       // Autostart setting: KDE Plasma autostarts directly; GNOME and XFCE launch via profile session command
       if (options.autostartDesktop && isKde) {
@@ -465,6 +466,26 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
       // 9. Instantiate linux-wasm runtime
       if (typeof (window as any).linux === 'function') {
+        let jitCache: any = null;
+        try {
+          const jc = (window as any).jitcache;
+          if (jc && typeof jc.open === 'function') {
+            const shaResp = await fetch('/rv.sha256');
+            const rvSha = shaResp.ok ? (await shaResp.text()).trim() : '';
+            if (/^[0-9a-f]{64}$/.test(rvSha)) {
+              jitCache = await jc.open({
+                megabytes: 128,
+                program: rvSha,
+                base: options.manifest.imageSource.baseUri || null,
+                log: (m: string) => this.log(m),
+              });
+            }
+          }
+        } catch (jcErr) {
+          this.log(`[JIT cache] Disabled (${jcErr instanceof Error ? jcErr.message : String(jcErr)})`);
+          jitCache = null;
+        }
+
         this.log(`[Runtime] Launching kernel workers...`);
         this.activeOs = await (window as any).linux(
           `/linux-worker.js?v=${Date.now()}`,
@@ -477,7 +498,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           options.enableNetworking ? (options.networkRelayUri || 'ws://127.0.0.1:8081') : null,
           options.screenCanvas,
           diskConfig,
-          null
+          jitCache
         );
 
         (window as any).linuxOs = this.activeOs;

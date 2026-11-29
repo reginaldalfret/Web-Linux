@@ -487,13 +487,23 @@
     }
   };
 
+  let switchMemBuf = null, switchU64 = null, switchI32 = null;
+  const ensureSwitchViews = () => {
+    const buffer = memory.buffer;
+    if (buffer !== switchMemBuf) {
+      switchMemBuf = buffer;
+      switchU64 = new BigUint64Array(buffer);
+      switchI32 = new Int32Array(buffer);
+    }
+  };
+
   /// Wake the task whose switch words are at `area`, telling it it was switched to from prev_task.
   const switch_wake = (area, prev_task) => {
-    const buffer = memory.buffer;
-    new BigUint64Array(buffer, area, 1)[0] = BigInt(prev_task);
-    const word = new Int32Array(buffer, area + 8, 1);
-    Atomics.store(word, 0, 1);
-    Atomics.notify(word, 0, 1);
+    ensureSwitchViews();
+    switchU64[area >> 3] = BigInt(prev_task);
+    const wordIdx = (area + 8) >> 2;
+    Atomics.store(switchI32, wordIdx, 1);
+    Atomics.notify(switchI32, wordIdx, 1);
   };
 
   /// A dead task's last switch: the main thread hears it once, AFTER the next task has been woken (or made): the
@@ -517,11 +527,12 @@
       }
     }
     for (;;) {
-      const word = new Int32Array(memory.buffer, area + 8, 1);
-      while (Atomics.exchange(word, 0, 0) == 0) {
-        Atomics.wait(word, 0, 0);
+      ensureSwitchViews();
+      const wordIdx = (area + 8) >> 2;
+      while (Atomics.exchange(switchI32, wordIdx, 0) == 0) {
+        Atomics.wait(switchI32, wordIdx, 0);
       }
-      const from = Number(new BigUint64Array(memory.buffer, area, 1)[0]);
+      const from = Number(switchU64[area >> 3]);
       if (switch_woken_right(prev_task, from)) {
         return from;
       }
@@ -1033,15 +1044,49 @@
       Ulong = (arch_bits == 32) ? Number : BigInt;
 
       if (arch_bits == 64) {
-        // Quick hack that truncates parameters to 32-bit Number, then upsamples them to BigInt. Ugly but works in practice for memories <4G.
+        // Zero-allocation arity-specialized wrappers converting BigInt args to Number and Number result to BigInt.
         for (const method in host_callbacks) {
           const original = host_callbacks[method];
-          host_callbacks[method] = function (...args) {
-            const result = original(...args.map(Number));
-            if (typeof result !== "undefined") {
-              return BigInt(result);
-            }
-          };
+          switch (original.length) {
+            case 0:
+              host_callbacks[method] = function () {
+                const r = original();
+                return r !== undefined ? BigInt(r) : undefined;
+              };
+              break;
+            case 1:
+              host_callbacks[method] = function (a) {
+                const r = original(Number(a));
+                return r !== undefined ? BigInt(r) : undefined;
+              };
+              break;
+            case 2:
+              host_callbacks[method] = function (a, b) {
+                const r = original(Number(a), Number(b));
+                return r !== undefined ? BigInt(r) : undefined;
+              };
+              break;
+            case 3:
+              host_callbacks[method] = function (a, b, c) {
+                const r = original(Number(a), Number(b), Number(c));
+                return r !== undefined ? BigInt(r) : undefined;
+              };
+              break;
+            case 4:
+              host_callbacks[method] = function (a, b, c, d) {
+                const r = original(Number(a), Number(b), Number(c), Number(d));
+                return r !== undefined ? BigInt(r) : undefined;
+              };
+              break;
+            default:
+              host_callbacks[method] = function (...args) {
+                const result = original(...args.map(Number));
+                if (typeof result !== "undefined") {
+                  return BigInt(result);
+                }
+              };
+              break;
+          }
         }
       }
 
