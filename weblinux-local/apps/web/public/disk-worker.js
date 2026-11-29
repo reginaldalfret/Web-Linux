@@ -153,6 +153,7 @@ const metrics = { writesReceived: 0, writesCompleted: 0, flushesCompleted: 0, fl
 let unsaved = 0;        // pieces placed since `map` was last written
 const in_memory = new Map();  // piece -> Uint8Array, for the pieces that are not in `data`
 let direct = true;      // whether read() and write() take views of the machine's (shared) memory
+let ioScratch = null;   // reusable scratch buffer for browsers without direct SharedArrayBuffer I/O
 let complained = false;
 let disk_name = "";
 let keep_disk = false;  // the disk is somebody's own (message.keep)
@@ -1116,7 +1117,10 @@ const transfer = (write, offset, address, length) => {
             }
           }
           if (!direct) {
-            const copy = new Uint8Array(count);
+            if (!ioScratch || ioScratch.byteLength < count) {
+              ioScratch = new Uint8Array(Math.max(count, 65536));
+            }
+            const copy = ioScratch.subarray(0, count);
             if (write) {
               copy.set(view);
               done = data.write(copy, { at: at });
