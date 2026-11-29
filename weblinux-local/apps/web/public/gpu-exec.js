@@ -372,7 +372,11 @@
               this.error("record " + op + " (serial " + serial + ", ctx " + ctx + "): " + (error && error.message || error) + where);
             }
             this.processed = serial;
-            this.ctxProcessed.set(ctx, serial);
+            if (op === OP_CTX_DESTROY) {
+              this.ctxProcessed.delete(ctx);
+            } else {
+              this.ctxProcessed.set(ctx, serial);
+            }
             n++;
             if ((n & 15) === 0) {
               Atomics.add(w32, ix32(r + H_EXEC_HEARTBEAT), 1);
