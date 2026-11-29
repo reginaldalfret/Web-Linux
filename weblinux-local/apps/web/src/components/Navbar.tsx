@@ -55,18 +55,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
 
           <button
-            onClick={() => onNavigate('desktops')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all ${
-              currentPage === 'desktops'
-                ? 'bg-purple-600/20 text-purple-300 border border-purple-500/30'
-                : 'text-slate-300 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            <Terminal className="w-4 h-4 text-blue-400" />
-            Desktops
-          </button>
-
-          <button
             onClick={() => onNavigate('storage')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all ${
               currentPage === 'storage' || currentPage === 'backup'

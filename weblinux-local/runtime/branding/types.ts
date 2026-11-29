@@ -57,6 +57,8 @@ export interface WallpaperRegistryEntry {
 export interface KdeThemeConfig {
   lookAndFeel: string;
   colorScheme: string;
+  accentHex?: string;
+  accentRgb?: string;
   iconTheme: string;
   cursorTheme: string;
   cursorSize: number;
@@ -101,6 +103,7 @@ export interface PlasmaConfigPaths {
 export interface BrandingMigrationPolicy {
   stateMarkerPath: string;
   v2WallpaperMarkerPath: string;
+  themeV1MarkerPath?: string;
   backupBaseDir: string;
   idempotent: boolean;
   preserveUserData: boolean;

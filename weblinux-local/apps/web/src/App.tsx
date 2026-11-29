@@ -21,7 +21,7 @@ import { WasmLinuxAdapter } from '../../../runtime/adapters/WasmLinuxAdapter';
 
 export const App: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<string>('landing');
-  const [selectedDistro, setSelectedDistro] = useState<DistributionId>('debian');
+  const [selectedDistro, setSelectedDistro] = useState<DistributionId>('debian-firefox');
   const [selectedDesktop, setSelectedDesktop] = useState<DesktopEnvironmentId>('kde-plasma');
   const [manifests, setManifests] = useState<DistributionManifest[]>([]);
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatus>({
@@ -38,7 +38,7 @@ export const App: React.FC = () => {
 
   // Load distribution manifests
   useEffect(() => {
-    const distroIds: DistributionId[] = ['debian', 'debian-firefox', 'ubuntu', 'ubuntu-kde-epiphany', 'arch-kde', 'opensuse-tumbleweed-kde', 'fedora-kde', 'alpine-kde', 'fedora', 'arch', 'kali-lab'];
+    const distroIds: DistributionId[] = ['debian-firefox', 'ubuntu-kde-epiphany', 'arch-kde', 'opensuse-tumbleweed-kde', 'fedora-kde', 'alpine-kde'];
     Promise.allSettled(distroIds.map(id => adapter.loadManifest(id)))
       .then(results => {
         const loaded: DistributionManifest[] = [];
@@ -65,18 +65,51 @@ export const App: React.FC = () => {
       }
     });
 
+    let logQueue: string[] = [];
+    let logFlushTimer: ReturnType<typeof setTimeout> | null = null;
+    const flushLogs = () => {
+      logFlushTimer = null;
+      if (logQueue.length === 0) return;
+      const batch = logQueue;
+      logQueue = [];
+      setLogs(prev => {
+        const next = prev.length + batch.length > 301
+          ? [...prev.slice(-(301 - Math.min(batch.length, 301))), ...batch.slice(-301)]
+          : [...prev, ...batch];
+        return next;
+      });
+    };
+
     const unsubLogs = adapter.onLogMessage(msg => {
-      setLogs(prev => [...prev.slice(-300), msg]);
+      logQueue.push(msg);
+      if (logFlushTimer === null) {
+        logFlushTimer = setTimeout(flushLogs, 120);
+      }
     });
 
     return () => {
       unsubStatus();
       unsubLogs();
+      if (logFlushTimer !== null) {
+        clearTimeout(logFlushTimer);
+      }
     };
   }, []);
 
-  const handleLaunch = async () => {
+  const resolveKdeDesktop = (id: DistributionId): DesktopEnvironmentId => {
+    if (id === 'ubuntu' || id === 'ubuntu-kde-epiphany') return 'ubuntu-kde';
+    if (id === 'arch-kde') return 'arch-kde';
+    if (id === 'opensuse-tumbleweed-kde') return 'opensuse-tumbleweed-kde';
+    if (id === 'fedora-kde') return 'fedora-kde';
+    if (id === 'alpine-kde') return 'alpine-kde';
+    return 'kde-plasma';
+  };
+
+  const handleLaunch = async (overrideDistroId?: DistributionId) => {
     try {
+      const distroToBoot = overrideDistroId ?? selectedDistro;
+      const targetDesktop = overrideDistroId ? resolveKdeDesktop(overrideDistroId) : selectedDesktop;
+
       setCurrentPage('boot');
       setLogs([]);
 
@@ -88,11 +121,11 @@ export const App: React.FC = () => {
 
       // 2. Load chosen manifest
       const manifestId =
-        selectedDistro === 'ubuntu' && selectedDesktop === 'ubuntu-gnome'
+        distroToBoot === 'ubuntu' && targetDesktop === 'ubuntu-gnome'
           ? 'ubuntu-gnome'
-          : selectedDistro === 'ubuntu' && selectedDesktop === 'ubuntu-kde'
+          : distroToBoot === 'ubuntu' && targetDesktop === 'ubuntu-kde'
           ? 'ubuntu-kde'
-          : selectedDistro;
+          : distroToBoot;
       const activeManifest = await adapter.loadManifest(manifestId as DistributionId);
 
       // Check validation policy: do not allow booting placeholder or unvalidated images
@@ -119,8 +152,6 @@ export const App: React.FC = () => {
       // 4. Boot kernel
       const screenCanvas = (document.getElementById('screen') as HTMLCanvasElement) || document.createElement('canvas');
       const displayContainer = document.getElementById('display') || document.createElement('div');
-
-      const targetDesktop = selectedDesktop;
 
       await adapter.boot({
         manifest: activeManifest,
@@ -198,16 +229,12 @@ export const App: React.FC = () => {
       <main className="flex-1 min-h-0 flex flex-col">
         {currentPage === 'landing' && (
           <Landing
-            onLaunch={handleLaunch}
+            onLaunch={() => handleLaunch()}
             onSelectDistro={(id) => {
-              setSelectedDistro(id as DistributionId);
-              if (id === 'ubuntu' || id === 'ubuntu-kde-epiphany') setSelectedDesktop('ubuntu-kde');
-              else if (id === 'debian' || id === 'debian-firefox') setSelectedDesktop('kde-plasma');
-              else if (id === 'arch-kde') setSelectedDesktop('arch-kde');
-              else if (id === 'opensuse-tumbleweed-kde') setSelectedDesktop('opensuse-tumbleweed-kde');
-              else if (id === 'fedora-kde') setSelectedDesktop('fedora-kde');
-              else if (id === 'alpine-kde') setSelectedDesktop('alpine-kde');
-              setCurrentPage('desktops');
+              const distroId = id as DistributionId;
+              setSelectedDistro(distroId);
+              setSelectedDesktop(resolveKdeDesktop(distroId));
+              handleLaunch(distroId);
             }}
             manifests={manifests}
           />
@@ -221,14 +248,9 @@ export const App: React.FC = () => {
             selectedDistro={selectedDistro}
             onSelect={(id) => {
               setSelectedDistro(id);
-              if (id === 'ubuntu' || id === 'ubuntu-kde-epiphany') setSelectedDesktop('ubuntu-kde');
-              else if (id === 'debian' || id === 'debian-firefox') setSelectedDesktop('kde-plasma');
-              else if (id === 'arch-kde') setSelectedDesktop('arch-kde');
-              else if (id === 'opensuse-tumbleweed-kde') setSelectedDesktop('opensuse-tumbleweed-kde');
-              else if (id === 'fedora-kde') setSelectedDesktop('fedora-kde');
-              else if (id === 'alpine-kde') setSelectedDesktop('alpine-kde');
+              setSelectedDesktop(resolveKdeDesktop(id));
             }}
-            onProceed={() => setCurrentPage('desktops')}
+            onProceed={() => handleLaunch()}
           />
         )}
 

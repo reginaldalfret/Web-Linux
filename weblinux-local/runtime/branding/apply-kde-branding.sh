@@ -98,12 +98,16 @@ done
 STATE_DIR="$TARGET_HOME/.local/state/weblinux"
 MARKER_V1="$STATE_DIR/branding-v1-applied"
 MARKER_V2="$STATE_DIR/branding-v2-logo-wallpaper-applied"
+MARKER_THEME_V1="$STATE_DIR/kde-theme-v1-applied"
 BACKUP_BASE="$STATE_DIR/backups"
 LATEST_PTR_V1="$BACKUP_BASE/latest-branding-v1"
 LATEST_PTR_V2="$BACKUP_BASE/latest-branding-v2"
 CONFIG_DIR="$TARGET_HOME/.config"
 KONSOLE_DIR="$TARGET_HOME/.local/share/konsole"
+COLOR_SCHEMES_DIR="$TARGET_HOME/.local/share/color-schemes"
 APPLETS_RC="$CONFIG_DIR/plasma-org.kde.plasma.desktop-appletsrc"
+
+KNOWN_DEFAULT_COLOR_SCHEMES="Breeze BreezeDark BreezeLight UbuntuNoble BreezeUbuntu ArchBreeze ArchBreezeDark openSUSE openSUSEdefault openSUSEdark Fedora FedoraBreeze DebianTheme WebLinuxDebianCrimson WebLinuxUbuntuAubergine WebLinuxArchMidnight WebLinuxOpenSUSEGeeko WebLinuxFedoraBlue WebLinuxAlpineOcean"
 
 # Known Phase 16 / default WebLinux & KDE Plasma wallpaper paths (normalized without file://)
 KNOWN_PREVIOUS_WALLPAPERS="
@@ -393,6 +397,8 @@ WALLPAPER_PATH=""
 FALLBACK_COLOR="#1d1f21"
 LOOK_AND_FEEL="org.kde.breezedark.desktop"
 COLOR_SCHEME="BreezeDark"
+ACCENT_RGB="61,174,233"
+KONSOLE_SCHEME="Breeze"
 ICON_THEME="breeze-dark"
 CURSOR_THEME="breeze_cursors"
 CURSOR_SIZE="24"
@@ -410,6 +416,9 @@ case "$CANONICAL_PROFILE" in
     PLASMA_MAJOR=6
     WALLPAPER_PATH="/usr/share/wallpapers/WebLinux-Debian/contents/images/debian-trixie-logo-wallpaper.png"
     FALLBACK_COLOR="#a80030"
+    COLOR_SCHEME="WebLinuxDebianCrimson"
+    ACCENT_RGB="215,10,83"
+    KONSOLE_SCHEME="WebLinuxDebianCrimson"
     TERMINAL_PROFILE="Debian-WebLinux"
     LAUNCHER_ICON="distributor-logo-debian"
     LAUNCHER_TITLE="Debian 13"
@@ -418,6 +427,9 @@ case "$CANONICAL_PROFILE" in
     PLASMA_MAJOR=5
     WALLPAPER_PATH="/usr/share/wallpapers/WebLinux-Ubuntu/contents/images/ubuntu-2404-logo-wallpaper.png"
     FALLBACK_COLOR="#77216f"
+    COLOR_SCHEME="WebLinuxUbuntuAubergine"
+    ACCENT_RGB="233,84,32"
+    KONSOLE_SCHEME="WebLinuxUbuntuAubergine"
     FONT_GENERAL="Ubuntu,10,-1,5,50,0,0,0,0,0"
     FONT_FIXED="Ubuntu Mono,11,-1,5,50,0,0,0,0,0"
     TERMINAL_PROFILE="Ubuntu-WebLinux"
@@ -428,6 +440,9 @@ case "$CANONICAL_PROFILE" in
     PLASMA_MAJOR=6
     WALLPAPER_PATH="/usr/share/wallpapers/WebLinux-Arch/contents/images/arch-linux-logo-wallpaper.png"
     FALLBACK_COLOR="#1793d1"
+    COLOR_SCHEME="WebLinuxArchMidnight"
+    ACCENT_RGB="23,147,209"
+    KONSOLE_SCHEME="WebLinuxArchMidnight"
     TERMINAL_PROFILE="Arch-WebLinux"
     LAUNCHER_ICON="distributor-logo-archlinux"
     LAUNCHER_TITLE="Arch Linux"
@@ -437,6 +452,9 @@ case "$CANONICAL_PROFILE" in
     WALLPAPER_PATH="/usr/share/wallpapers/WebLinux-openSUSE/contents/images/opensuse-tumbleweed-logo-wallpaper.png"
     FALLBACK_COLOR="#173f4f"
     LOOK_AND_FEEL="org.openSUSE.desktop"
+    COLOR_SCHEME="WebLinuxOpenSUSEGeeko"
+    ACCENT_RGB="115,186,37"
+    KONSOLE_SCHEME="WebLinuxOpenSUSEGeeko"
     TERMINAL_PROFILE="openSUSE-WebLinux"
     LAUNCHER_ICON="distributor-logo-opensuse"
     LAUNCHER_TITLE="Tumbleweed"
@@ -446,6 +464,9 @@ case "$CANONICAL_PROFILE" in
     WALLPAPER_PATH="/usr/share/wallpapers/WebLinux-Fedora/contents/images/fedora-45-logo-wallpaper.png"
     FALLBACK_COLOR="#294172"
     LOOK_AND_FEEL="org.fedoraproject.fedora.desktop"
+    COLOR_SCHEME="WebLinuxFedoraBlue"
+    ACCENT_RGB="60,110,180"
+    KONSOLE_SCHEME="WebLinuxFedoraBlue"
     TERMINAL_PROFILE="Fedora-WebLinux"
     LAUNCHER_ICON="distributor-logo-fedora"
     LAUNCHER_TITLE="Fedora 45"
@@ -454,6 +475,9 @@ case "$CANONICAL_PROFILE" in
     PLASMA_MAJOR=6
     WALLPAPER_PATH="/usr/share/wallpapers/WebLinux-Alpine/contents/images/alpine-324-logo-wallpaper.png"
     FALLBACK_COLOR="#0d597f"
+    COLOR_SCHEME="WebLinuxAlpineOcean"
+    ACCENT_RGB="0,150,214"
+    KONSOLE_SCHEME="WebLinuxAlpineOcean"
     FONT_GENERAL="DejaVu Sans,10,-1,5,400,0,0,0,0,0"
     FONT_FIXED="DejaVu Sans Mono,10,-1,5,400,0,0,0,0,0"
     TERMINAL_PROFILE="Alpine-WebLinux"
@@ -477,11 +501,11 @@ if [ "$PLASMA_MAJOR" -eq 5 ]; then
   KREAD_TOOL="kreadconfig5"
 fi
 
-if [ -f "$MARKER_V1" ] && [ -f "$MARKER_V2" ] && [ "$FORCE" -eq 0 ]; then
+if [ -f "$MARKER_V1" ] && [ -f "$MARKER_V2" ] && [ -f "$MARKER_THEME_V1" ] && [ "$FORCE" -eq 0 ]; then
   if any_containment_needs_wallpaper_repair; then
     log_info "Detected desktop containment(s) with default or empty wallpaper despite v2 marker; repairing wallpaper configuration."
   else
-    log_info "Branding v1 and v2 already applied ($MARKER_V1, $MARKER_V2 exist). Use --force to re-apply."
+    log_info "Branding v1, v2 and kde-theme-v1 already applied. Use --force to re-apply."
     exit 0
   fi
 fi
@@ -734,6 +758,139 @@ done <<EOF
 $_wp_targets
 EOF
 
+is_known_default_color_scheme() {
+  _cs="$1"
+  [ -n "$_cs" ] || return 0
+  for _kcs in $KNOWN_DEFAULT_COLOR_SCHEMES; do
+    if [ "$_cs" = "$_kcs" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+apply_color_scheme_sections_to_kdeglobals() {
+  _scheme_file="$1"
+  _kdeglobals="$2"
+  [ -f "$_scheme_file" ] || return 0
+  [ -f "$_kdeglobals" ] || : > "$_kdeglobals"
+  awk '
+    BEGIN { in_scheme = 1 }
+    FNR == 1 && NR > 1 { in_scheme = 0 }
+    in_scheme {
+      if (/^\[/) {
+        sec = substr($0, 2, length($0) - 2)
+        keep_sec = (sec ~ /^ColorEffects:/ || sec ~ /^Colors:/ || sec == "WM")
+        if (keep_sec) {
+          seen_sec[sec] = 1
+          sec_order[++n_sec] = sec
+        }
+        next
+      }
+      if (keep_sec && /=/) {
+        sec_lines[sec] = sec_lines[sec] $0 "\n"
+      }
+      next
+    }
+    /^\[/ {
+      cur = substr($0, 2, length($0) - 2)
+      skip = (cur in seen_sec)
+      if (!skip) print $0
+      next
+    }
+    !skip { print $0 }
+    END {
+      for (i = 1; i <= n_sec; i++) {
+        s = sec_order[i]
+        print ""
+        print "[" s "]"
+        printf "%s", sec_lines[s]
+      }
+    }
+  ' "$_scheme_file" "$_kdeglobals" > "${_kdeglobals}.tmp.$$" && mv "${_kdeglobals}.tmp.$$" "$_kdeglobals"
+}
+
+apply_distro_kde_theme() {
+  THEME_ACTION="skipped"
+  if [ -f "$MARKER_THEME_V1" ] && [ "$FORCE" -eq 0 ]; then
+    THEME_ACTION="already_applied"
+    return 0
+  fi
+
+  _sys_scheme="/usr/share/color-schemes/${COLOR_SCHEME}.colors"
+  _user_scheme="$COLOR_SCHEMES_DIR/${COLOR_SCHEME}.colors"
+  _sys_konsole="/usr/share/konsole/${KONSOLE_SCHEME}.colorscheme"
+  _user_konsole="$KONSOLE_DIR/${KONSOLE_SCHEME}.colorscheme"
+
+  if [ "$DRY_RUN" -eq 1 ]; then
+    log_info "[dry-run] Would install color scheme ${COLOR_SCHEME}.colors and Konsole palette ${KONSOLE_SCHEME}.colorscheme"
+  else
+    mkdir -p "$COLOR_SCHEMES_DIR" "$KONSOLE_DIR"
+    [ -f "$_sys_scheme" ] && cp -f "$_sys_scheme" "$_user_scheme"
+    [ -f "$_sys_konsole" ] && cp -f "$_sys_konsole" "$_user_konsole"
+  fi
+
+  _cur_cs=$(ini_get_awk "$CONFIG_DIR/kdeglobals" "General" "ColorScheme")
+  if ! is_known_default_color_scheme "$_cur_cs"; then
+    THEME_ACTION="preserved_custom"
+    log_info "Preserving custom user KDE ColorScheme: '$_cur_cs'"
+  else
+    THEME_ACTION="applied"
+    ini_set "$CONFIG_DIR/kdeglobals" "General" "ColorScheme" "$COLOR_SCHEME"
+    ini_set "$CONFIG_DIR/kdeglobals" "General" "AccentColor" "$ACCENT_RGB"
+    if [ "$DRY_RUN" -eq 1 ]; then
+      log_info "[dry-run] Would merge [Colors:*] and [WM] from ${COLOR_SCHEME}.colors into $CONFIG_DIR/kdeglobals"
+    else
+      _src_scheme="$_user_scheme"
+      [ -f "$_src_scheme" ] || _src_scheme="$_sys_scheme"
+      apply_color_scheme_sections_to_kdeglobals "$_src_scheme" "$CONFIG_DIR/kdeglobals"
+    fi
+
+    if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+      if [ "$DRY_RUN" -eq 1 ]; then
+        log_info "[dry-run] plasma-apply-colorscheme $COLOR_SCHEME"
+      else
+        plasma-apply-colorscheme "$COLOR_SCHEME" >/dev/null 2>&1 || true
+      fi
+    fi
+  fi
+
+  ini_set "$CONFIG_DIR/konsolerc" "Desktop Entry" "DefaultProfile" "${TERMINAL_PROFILE}.profile"
+  _kp_file="$KONSOLE_DIR/${TERMINAL_PROFILE}.profile"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    log_info "[dry-run] Would set Konsole profile $_kp_file ColorScheme=$KONSOLE_SCHEME"
+  else
+    if [ ! -f "$_kp_file" ]; then
+      cat > "$_kp_file" <<EOF
+[Appearance]
+ColorScheme=${KONSOLE_SCHEME}
+Font=${FONT_FIXED}
+
+[General]
+Name=${TERMINAL_PROFILE}
+Parent=FALLBACK/
+EOF
+    else
+      ini_set "$_kp_file" "Appearance" "ColorScheme" "$KONSOLE_SCHEME"
+    fi
+  fi
+
+  if [ "$DRY_RUN" -eq 0 ]; then
+    cat > "$MARKER_THEME_V1" <<EOF
+profile=${CANONICAL_PROFILE}
+plasma_major=${PLASMA_MAJOR}
+color_scheme=${COLOR_SCHEME}
+accent_rgb=${ACCENT_RGB}
+konsole_scheme=${KONSOLE_SCHEME}
+theme_action=${THEME_ACTION}
+applied_at=${TIMESTAMP}
+backup_dir=${BACKUP_DIR}
+EOF
+  else
+    log_info "[dry-run] Would write marker $MARKER_THEME_V1 (theme_action=$THEME_ACTION)"
+  fi
+}
+
 if [ "$REPLACED_COUNT" -gt 0 ]; then
   WALLPAPER_ACTION="replaced"
   if [ "$LOCKSCREEN_SUPPORTED" -eq 1 ]; then
@@ -746,6 +903,8 @@ elif [ "$ALREADY_SET_COUNT" -gt 0 ] && [ "$PRESERVED_COUNT" -eq 0 ]; then
     apply_live_wallpaper "$WALLPAPER_PATH"
   fi
 fi
+
+apply_distro_kde_theme
 
 # Step 7: Write idempotent state markers
 if [ "$DRY_RUN" -eq 1 ]; then

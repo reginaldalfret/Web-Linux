@@ -352,7 +352,7 @@
     canvas.id = "display-canvas";
     canvas.style.cssText = "position: absolute; left: 0; top: 0; display: none; pointer-events: none; background: #1d2b36;";
     stage.appendChild(canvas);
-    gl = canvas.getContext("webgl2", { alpha: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false });
+    gl = canvas.getContext("webgl2", { alpha: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
     if (!gl) {
       say("display: no WebGL2 here; windows cannot be drawn");
       return false;
@@ -496,7 +496,7 @@
   // What the screen should be now: [width, height, scale].
   const wantedSize = () => {
     let w, h;
-    if (document.fullscreenElement) {
+    if (document.fullscreenElement === stage) {
       w = window.innerWidth;
       h = window.innerHeight;
     } else if (fixedSize) {
@@ -509,8 +509,8 @@
         const pbox = parent.getBoundingClientRect();
         const barEl = document.getElementById("rv-bar");
         const barH = (barEl && barEl.parentElement === parent) ? barEl.getBoundingClientRect().height : 0;
-        w = Math.floor(sbox.width || pbox.width || window.innerWidth);
-        h = Math.floor((sbox.height > 100 ? sbox.height : (pbox.height - barH)) || (window.innerHeight - pbox.top - barH));
+        w = Math.floor(pbox.width || sbox.width || window.innerWidth);
+        h = Math.floor((pbox.height > 100 ? (pbox.height - barH) : sbox.height) || (window.innerHeight - pbox.top - barH));
       } else {
         // All of the window's width (less the page's margins) and the rest of its height below the bar.
         const box = stage.getBoundingClientRect();
@@ -579,6 +579,7 @@
 
   // Lay the canvas over #screen, with as many pixels as the server's screen has at its scale.
   let screenNow = [1024, 768, 1];
+  let lastAlignW = -1, lastAlignH = -1;
   const align = (v, t) => {
     const s = screen();
     const [w, h, scale] = screenNow = serverSize(v, t);
@@ -590,8 +591,12 @@
     gl.uniform2f(uniforms.screen, w, h);
     if (s) {
       const box = s.getBoundingClientRect();
-      canvas.style.width = box.width + "px";
-      canvas.style.height = box.height + "px";
+      if (box.width !== lastAlignW || box.height !== lastAlignH) {
+        lastAlignW = box.width;
+        lastAlignH = box.height;
+        canvas.style.width = box.width + "px";
+        canvas.style.height = box.height + "px";
+      }
     }
   };
 
@@ -651,14 +656,20 @@
   };
 
   // ---- one frame
+  let cachedMemBuf = null, cachedView = null, cachedW32 = null;
   const frame = () => {
     if (!table || !os || !os.memory) {
       return;
     }
     const memory = os.memory;
     const buffer = memory.buffer;
-    const v = new DataView(buffer);
-    const w32 = new Int32Array(buffer);
+    if (buffer !== cachedMemBuf) {
+      cachedMemBuf = buffer;
+      cachedView = new DataView(buffer);
+      cachedW32 = new Int32Array(buffer);
+    }
+    const v = cachedView;
+    const w32 = cachedW32;
     const t = table.address;
     const now = performance.now();
     if (t + table.header + table.slots * table.slotSize > buffer.byteLength || v.getUint32(t + H_MAGIC, true) !== MAGIC
@@ -716,6 +727,16 @@
     let frameBytes = 0, frameFull = 0, frameRects = 0;
     for (let i = 0; i < table.slots; i++) {
       const at = base + i * table.slotSize;
+      // Fast-skip empty slots without allocating a slot object or geometry array.
+      const seqFast = Atomics.load(w32, at >> 2);
+      if (!(seqFast & 1) && !w32[(at + S_ID) >> 2]) {
+        const oldSurface = surfaces.get(i);
+        if (oldSurface) {
+          retire(oldSurface);
+          surfaces.delete(i);
+        }
+        continue;
+      }
       const s = readSlot(v, w32, at);
       let surface = surfaces.get(i);
       if (!s.id || !s.buffer || !s.bw || !s.bh) {
@@ -1667,13 +1688,18 @@
     if (sc) {
       const box = sc.getBoundingClientRect();
       const k = box.width / screenNow[0];
-      const st = chromeRoot.style;
-      st.display = "block";
-      st.left = "0px";
-      st.top = "0px";
-      st.width = screenNow[0] + "px";
-      st.height = screenNow[1] + "px";
-      st.transform = "scale(" + k + ")";
+      if (chromeRoot._lastW !== screenNow[0] || chromeRoot._lastH !== screenNow[1] || chromeRoot._lastK !== k) {
+        chromeRoot._lastW = screenNow[0];
+        chromeRoot._lastH = screenNow[1];
+        chromeRoot._lastK = k;
+        const st = chromeRoot.style;
+        st.display = "block";
+        st.left = "0px";
+        st.top = "0px";
+        st.width = screenNow[0] + "px";
+        st.height = screenNow[1] + "px";
+        st.transform = "scale(" + k + ")";
+      }
     }
     const byId = new Map(windows.map((s) => [s.id, s]));
     const decorated = [], minimized = [];
@@ -3148,7 +3174,7 @@
     style.id = "rv-bar-style";
     style.textContent = `
 html.rv-desk, html.rv-desk body { background: #11111b; color-scheme: dark; }
-html.rv-desk #rv-bar {
+#rv-bar {
   display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 28px; margin-bottom: 4px; padding: 0 6px 0 10px;
   min-width: 0; overflow: hidden; border: 1px solid #313244; border-radius: 8px; background: #181825; color: #a6adc8;
   font: 12px/1 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -3162,7 +3188,7 @@ html.rv-desk #rv-bar {
 #rv-bar .rv-bar-btn:active { background: #313244; }
 #rv-bar .rv-bar-btn:focus-visible, #rv-bar .rv-bar-select:focus-visible, #rv-bar input:focus-visible { outline: 2px solid #cba6f7; outline-offset: 2px; }
 #rv-bar .rv-bar-select { max-width: 15rem; padding: 0 4px; background: #1e1e2e; color-scheme: dark; }
-#rv-bar .rv-bar-label { flex: none; display: flex; align-items: center; gap: 6px; color: #7f849c; }
+#rv-bar .rv-bar-label { flex: none; display: inline-flex; align-items: center; gap: 6px; margin: 0; color: #7f849c; }
 #rv-bar .rv-bar-label input { margin: 0; accent-color: #cba6f7; }
 #rv-bar .rv-bar-status { flex: 0 1 auto; min-width: 0; margin-left: 0; color: #7f849c; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (max-width: 1000px) { #rv-bar .rv-bar-brand { display: none; } }

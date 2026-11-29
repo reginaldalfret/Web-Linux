@@ -2,7 +2,7 @@
   "totalChunks": 5120,
   "nonZeroChunks": 4053,
   "bootChunks": 64,
-  "fullImageSha256": "d545953d5a89fe1b9f957b591a5e405bf365becdb8e58540ce6ce94d5112c07e",
+  "fullImageSha256": "121c554a5106c24cdd3f1e81de8897a36cd4e1d14b70f84cf29fbe10822193e7",
   "imageSizeBytes": 5368709120,
   "pieceSizeBytes": 1048576
 }

@@ -16,7 +16,9 @@
   "profiles": {
     "debian-kde": {
       "id": "debian-kde",
-      "aliases": ["debian-firefox"],
+      "aliases": [
+        "debian-firefox"
+      ],
       "displayName": "Debian 13 (Trixie) KDE Plasma 6",
       "plasmaMajor": 6,
       "plasmaVersion": "6.3",
@@ -28,7 +30,7 @@
       "wallpaperPngFilename": "debian-trixie-logo-wallpaper.png",
       "fallbackColor": "#a80030",
       "lookAndFeel": "org.kde.breezedark.desktop",
-      "colorScheme": "BreezeDark",
+      "colorScheme": "WebLinuxDebianCrimson",
       "iconTheme": "breeze-dark",
       "cursorTheme": "breeze_cursors",
       "cursorSize": 24,
@@ -41,11 +43,16 @@
       "launcherTitle": "Debian 13",
       "layoutPreset": "breeze-classic",
       "lockScreenSupported": true,
-      "splashScreenSupported": true
+      "splashScreenSupported": true,
+      "accentHex": "#D70A53",
+      "accentRgb": "215,10,83",
+      "terminalColorScheme": "WebLinuxDebianCrimson"
     },
     "ubuntu-kde": {
       "id": "ubuntu-kde",
-      "aliases": ["ubuntu-kde-epiphany"],
+      "aliases": [
+        "ubuntu-kde-epiphany"
+      ],
       "displayName": "Ubuntu 24.04.5 LTS KDE Plasma 5.27",
       "plasmaMajor": 5,
       "plasmaVersion": "5.27.12",
@@ -57,7 +64,7 @@
       "wallpaperPngFilename": "ubuntu-2404-logo-wallpaper.png",
       "fallbackColor": "#77216f",
       "lookAndFeel": "org.kde.breezedark.desktop",
-      "colorScheme": "BreezeDark",
+      "colorScheme": "WebLinuxUbuntuAubergine",
       "iconTheme": "breeze-dark",
       "cursorTheme": "breeze_cursors",
       "cursorSize": 24,
@@ -70,7 +77,10 @@
       "launcherTitle": "Ubuntu 24.04",
       "layoutPreset": "ubuntu-dock",
       "lockScreenSupported": true,
-      "splashScreenSupported": true
+      "splashScreenSupported": true,
+      "accentHex": "#E95420",
+      "accentRgb": "233,84,32",
+      "terminalColorScheme": "WebLinuxUbuntuAubergine"
     },
     "arch-kde": {
       "id": "arch-kde",
@@ -86,7 +96,7 @@
       "wallpaperPngFilename": "arch-linux-logo-wallpaper.png",
       "fallbackColor": "#1793d1",
       "lookAndFeel": "org.kde.breezedark.desktop",
-      "colorScheme": "BreezeDark",
+      "colorScheme": "WebLinuxArchMidnight",
       "iconTheme": "breeze-dark",
       "cursorTheme": "breeze_cursors",
       "cursorSize": 24,
@@ -99,7 +109,10 @@
       "launcherTitle": "Arch Linux",
       "layoutPreset": "arch-minimal",
       "lockScreenSupported": true,
-      "splashScreenSupported": true
+      "splashScreenSupported": true,
+      "accentHex": "#1793D1",
+      "accentRgb": "23,147,209",
+      "terminalColorScheme": "WebLinuxArchMidnight"
     },
     "opensuse-tumbleweed-kde": {
       "id": "opensuse-tumbleweed-kde",
@@ -115,7 +128,7 @@
       "wallpaperPngFilename": "opensuse-tumbleweed-logo-wallpaper.png",
       "fallbackColor": "#173f4f",
       "lookAndFeel": "org.openSUSE.desktop",
-      "colorScheme": "BreezeDark",
+      "colorScheme": "WebLinuxOpenSUSEGeeko",
       "iconTheme": "breeze-dark",
       "cursorTheme": "breeze_cursors",
       "cursorSize": 24,
@@ -128,7 +141,10 @@
       "launcherTitle": "Tumbleweed",
       "layoutPreset": "opensuse-emerald",
       "lockScreenSupported": true,
-      "splashScreenSupported": true
+      "splashScreenSupported": true,
+      "accentHex": "#73BA25",
+      "accentRgb": "115,186,37",
+      "terminalColorScheme": "WebLinuxOpenSUSEGeeko"
     },
     "fedora-kde": {
       "id": "fedora-kde",
@@ -144,7 +160,7 @@
       "wallpaperPngFilename": "fedora-45-logo-wallpaper.png",
       "fallbackColor": "#294172",
       "lookAndFeel": "org.fedoraproject.fedora.desktop",
-      "colorScheme": "BreezeDark",
+      "colorScheme": "WebLinuxFedoraBlue",
       "iconTheme": "breeze-dark",
       "cursorTheme": "breeze_cursors",
       "cursorSize": 24,
@@ -157,7 +173,10 @@
       "launcherTitle": "Fedora 45",
       "layoutPreset": "fedora-workstation",
       "lockScreenSupported": true,
-      "splashScreenSupported": true
+      "splashScreenSupported": true,
+      "accentHex": "#3C6EB4",
+      "accentRgb": "60,110,180",
+      "terminalColorScheme": "WebLinuxFedoraBlue"
     },
     "alpine-kde": {
       "id": "alpine-kde",
@@ -173,7 +192,7 @@
       "wallpaperPngFilename": "alpine-324-logo-wallpaper.png",
       "fallbackColor": "#0d597f",
       "lookAndFeel": "org.kde.breezedark.desktop",
-      "colorScheme": "BreezeDark",
+      "colorScheme": "WebLinuxAlpineOcean",
       "iconTheme": "breeze-dark",
       "cursorTheme": "breeze_cursors",
       "cursorSize": 24,
@@ -186,7 +205,11 @@
       "launcherTitle": "Alpine 3.24",
       "layoutPreset": "alpine-light",
       "lockScreenSupported": false,
-      "splashScreenSupported": true
+      "splashScreenSupported": true,
+      "accentHex": "#0096D6",
+      "accentRgb": "0,150,214",
+      "terminalColorScheme": "WebLinuxAlpineOcean"
     }
-  }
+  },
+  "themeV1StateMarker": ".local/state/weblinux/kde-theme-v1-applied"
 }

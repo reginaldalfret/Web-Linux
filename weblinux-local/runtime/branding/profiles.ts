@@ -33,6 +33,7 @@ export const DEFAULT_CONFIG_PATHS: PlasmaConfigPaths = {
 export const DEFAULT_MIGRATION_POLICY: BrandingMigrationPolicy = {
   stateMarkerPath: '~/.local/state/weblinux/branding-v1-applied',
   v2WallpaperMarkerPath: WALLPAPER_V2_MIGRATION_MARKER,
+  themeV1MarkerPath: '~/.local/state/weblinux/kde-theme-v1-applied',
   backupBaseDir: '~/.local/state/weblinux/backups',
   idempotent: true,
   preserveUserData: true,
@@ -100,7 +101,9 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     wallpaper: buildWallpaperConfig('debian-kde'),
     theme: {
       lookAndFeel: 'org.kde.breezedark.desktop',
-      colorScheme: 'BreezeDark',
+      colorScheme: 'WebLinuxDebianCrimson',
+      accentHex: '#D70A53',
+      accentRgb: '215,10,83',
       iconTheme: 'breeze-dark',
       cursorTheme: 'breeze_cursors',
       cursorSize: 24,
@@ -111,7 +114,7 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     },
     terminal: {
       profileName: 'Debian-WebLinux',
-      colorScheme: 'Breeze',
+      colorScheme: 'WebLinuxDebianCrimson',
       font: 'Noto Sans Mono,10,-1,5,400,0,0,0,0,0',
       opacity: 0.95,
       shellPromptTag: 'debian-riscv64',
@@ -151,7 +154,9 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     wallpaper: buildWallpaperConfig('ubuntu-kde'),
     theme: {
       lookAndFeel: 'org.kde.breezedark.desktop',
-      colorScheme: 'BreezeDark',
+      colorScheme: 'WebLinuxUbuntuAubergine',
+      accentHex: '#E95420',
+      accentRgb: '233,84,32',
       iconTheme: 'breeze-dark',
       cursorTheme: 'breeze_cursors',
       cursorSize: 24,
@@ -162,7 +167,7 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     },
     terminal: {
       profileName: 'Ubuntu-WebLinux',
-      colorScheme: 'Breeze',
+      colorScheme: 'WebLinuxUbuntuAubergine',
       font: 'Ubuntu Mono,11,-1,5,50,0,0,0,0,0',
       opacity: 0.95,
       shellPromptTag: 'ubuntu-noble',
@@ -203,7 +208,9 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     wallpaper: buildWallpaperConfig('arch-kde'),
     theme: {
       lookAndFeel: 'org.kde.breezedark.desktop',
-      colorScheme: 'BreezeDark',
+      colorScheme: 'WebLinuxArchMidnight',
+      accentHex: '#1793D1',
+      accentRgb: '23,147,209',
       iconTheme: 'breeze-dark',
       cursorTheme: 'breeze_cursors',
       cursorSize: 24,
@@ -214,7 +221,7 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     },
     terminal: {
       profileName: 'Arch-WebLinux',
-      colorScheme: 'Breeze',
+      colorScheme: 'WebLinuxArchMidnight',
       font: 'Noto Sans Mono,10,-1,5,400,0,0,0,0,0',
       opacity: 0.94,
       shellPromptTag: 'arch-riscv64',
@@ -253,7 +260,9 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     wallpaper: buildWallpaperConfig('opensuse-tumbleweed-kde'),
     theme: {
       lookAndFeel: 'org.openSUSE.desktop',
-      colorScheme: 'BreezeDark',
+      colorScheme: 'WebLinuxOpenSUSEGeeko',
+      accentHex: '#73BA25',
+      accentRgb: '115,186,37',
       iconTheme: 'breeze-dark',
       cursorTheme: 'breeze_cursors',
       cursorSize: 24,
@@ -264,7 +273,7 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     },
     terminal: {
       profileName: 'openSUSE-WebLinux',
-      colorScheme: 'Breeze',
+      colorScheme: 'WebLinuxOpenSUSEGeeko',
       font: 'Noto Sans Mono,10,-1,5,400,0,0,0,0,0',
       opacity: 0.95,
       shellPromptTag: 'tumbleweed-riscv64',
@@ -303,7 +312,9 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     wallpaper: buildWallpaperConfig('fedora-kde'),
     theme: {
       lookAndFeel: 'org.fedoraproject.fedora.desktop',
-      colorScheme: 'BreezeDark',
+      colorScheme: 'WebLinuxFedoraBlue',
+      accentHex: '#3C6EB4',
+      accentRgb: '60,110,180',
       iconTheme: 'breeze-dark',
       cursorTheme: 'breeze_cursors',
       cursorSize: 24,
@@ -314,7 +325,7 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     },
     terminal: {
       profileName: 'Fedora-WebLinux',
-      colorScheme: 'Breeze',
+      colorScheme: 'WebLinuxFedoraBlue',
       font: 'Noto Sans Mono,10,-1,5,400,0,0,0,0,0',
       opacity: 0.95,
       shellPromptTag: 'fedora45-riscv64',
@@ -353,7 +364,9 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     wallpaper: buildWallpaperConfig('alpine-kde'),
     theme: {
       lookAndFeel: 'org.kde.breezedark.desktop',
-      colorScheme: 'BreezeDark',
+      colorScheme: 'WebLinuxAlpineOcean',
+      accentHex: '#0096D6',
+      accentRgb: '0,150,214',
       iconTheme: 'breeze-dark',
       cursorTheme: 'breeze_cursors',
       cursorSize: 24,
@@ -364,7 +377,7 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
     },
     terminal: {
       profileName: 'Alpine-WebLinux',
-      colorScheme: 'Breeze',
+      colorScheme: 'WebLinuxAlpineOcean',
       font: 'DejaVu Sans Mono,10,-1,5,400,0,0,0,0,0',
       opacity: 0.96,
       shellPromptTag: 'alpine-musl',
@@ -373,7 +386,7 @@ export const BRANDING_PROFILES: Record<BrandingProfileId, KdeBrandingProfile> = 
       icon: 'distributor-logo-alpine',
       title: 'Alpine 3.24',
       showFavorites: true,
-      accentHex: '#0d597f',
+      accentHex: '#0096d6',
     },
     layoutPreset: 'alpine-light',
     lockScreen: {

@@ -31,7 +31,7 @@ export const DesktopSelector: React.FC<DesktopSelectorProps> = ({
     ? [DEBIAN_DESKTOP_PROFILES['fedora-kde']]
     : isAlpine
     ? [DEBIAN_DESKTOP_PROFILES['alpine-kde']]
-    : Object.values(DEBIAN_DESKTOP_PROFILES).filter(p => p.id !== 'cli' && p.id !== 'ubuntu-gnome' && p.id !== 'ubuntu-kde' && p.id !== 'arch-kde' && p.id !== 'opensuse-tumbleweed-kde' && p.id !== 'fedora-kde' && p.id !== 'alpine-kde');
+    : [DEBIAN_DESKTOP_PROFILES['kde-plasma']];
 
   const getStatusBadge = (status: DesktopProfileStatus) => {
     switch (status) {

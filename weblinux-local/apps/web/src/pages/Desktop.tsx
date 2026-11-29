@@ -56,40 +56,46 @@ export const Desktop: React.FC<DesktopProps> = ({
       stage.style.left = '0';
       stage.style.top = '0';
       stage.style.width = '100%';
+      stage.style.height = '100%';
       stage.style.flex = '1 1 0%';
       stage.style.minHeight = '0';
-      stage.style.height = 'auto';
       stage.style.opacity = '1';
       stage.style.pointerEvents = 'auto';
       stage.style.display = 'block';
 
       if (bar) {
-        bar.style.position = 'relative';
-        bar.style.opacity = '1';
-        bar.style.pointerEvents = 'auto';
-        host.appendChild(bar);
+        bar.style.display = 'none';
       }
 
       host.appendChild(stage);
 
-      setTimeout(() => {
+      const triggerResize = () => {
         window.dispatchEvent(new Event('resize'));
+      };
+
+      const ro = new ResizeObserver(triggerResize);
+      ro.observe(host);
+
+      const timer = setTimeout(() => {
+        triggerResize();
         const sc = document.getElementById('screen');
         if (sc) (sc as HTMLElement).focus({ preventScroll: true });
       }, 60);
-    }
 
-    return () => {
-      const rvHost = document.getElementById('rv-host');
-      if (stage && rvHost) {
-        stage.style.position = 'fixed';
-        stage.style.left = '-9999px';
-        stage.style.top = '-9999px';
-        stage.style.opacity = '0';
-        stage.style.pointerEvents = 'none';
-        rvHost.appendChild(stage);
-      }
-    };
+      return () => {
+        clearTimeout(timer);
+        ro.disconnect();
+        const rvHost = document.getElementById('rv-host');
+        if (stage && rvHost) {
+          stage.style.position = 'fixed';
+          stage.style.left = '-9999px';
+          stage.style.top = '-9999px';
+          stage.style.opacity = '0';
+          stage.style.pointerEvents = 'none';
+          rvHost.appendChild(stage);
+        }
+      };
+    }
   }, []);
 
   const toggleFullscreen = () => {
@@ -146,90 +152,83 @@ export const Desktop: React.FC<DesktopProps> = ({
         isFullscreen ? 'h-screen w-screen' : 'h-full w-full'
       }`}
     >
-      {/* Top OS Control Bar */}
-      <div className="bg-[#0e111a] border-b border-white/10 px-4 py-2 flex items-center justify-between z-30 select-none">
-        {/* Left: Distro & Desktop Badge */}
+      {/* Top OS Control Bar (macOS Menu Bar Theme) */}
+      <div className="bg-[#1c1c1e]/80 backdrop-blur-xl border-b border-white/[0.12] px-3.5 py-1.5 flex items-center justify-between z-30 select-none shadow-[0_1px_0_rgba(255,255,255,0.05)]">
+        {/* Left: macOS Traffic Lights, Distro Logo, Name & Uptime */}
         <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 pr-1" aria-hidden="true">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f57] ring-1 ring-black/20" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#febc2e] ring-1 ring-black/20" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#28c840] ring-1 ring-black/20" />
+          </div>
+          <div className="h-3.5 w-px bg-white/15" />
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-bold text-xs tracking-tight text-white font-['JetBrains_Mono']">
-              {manifest.name}
+            <img
+              src={
+                ({
+                  'debian-firefox': '/branding/debian/debian-logo-red.svg',
+                  'ubuntu-kde-epiphany': '/branding/ubuntu/ubuntu-logo.svg',
+                  'arch-kde': '/branding/arch/archlinux-logo.svg',
+                  'opensuse-tumbleweed-kde': '/branding/opensuse/logo-square.svg',
+                  'fedora-kde': '/branding/fedora/fedora-logo.svg',
+                  'alpine-kde': '/branding/alpine/alpine-icon.svg',
+                } as Record<string, string>)[manifest.id] ?? '/branding/debian/debian-logo-red.svg'
+              }
+              alt=""
+              className="w-4 h-4 object-contain shrink-0"
+            />
+            <span className="font-semibold text-[13px] tracking-tight text-white/95 font-sans">
+              {({
+                'debian-firefox': 'Debian Linux',
+                'ubuntu-kde-epiphany': 'Ubuntu Linux',
+                'arch-kde': 'Arch Linux',
+                'opensuse-tumbleweed-kde': 'openSUSE Tumbleweed',
+                'fedora-kde': 'Fedora Linux',
+                'alpine-kde': 'Alpine Linux',
+              } as Record<string, string>)[manifest.id] ?? manifest.name}
             </span>
           </div>
-          <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20">
-            {desktop}
-          </span>
-          <span className="text-xs text-slate-400 hidden sm:inline">
-            Uptime: {Math.floor(runtimeStatus.uptimeSeconds / 60)}m {runtimeStatus.uptimeSeconds % 60}s
+          <span className="text-[11px] font-medium tabular-nums text-white/75 bg-white/[0.08] border border-white/[0.08] px-2.5 py-0.5 rounded-full">
+            Uptime:{' '}
+            {runtimeStatus.uptimeSeconds >= 60
+              ? `${Math.floor(runtimeStatus.uptimeSeconds / 60)}m ${runtimeStatus.uptimeSeconds % 60}s`
+              : `${runtimeStatus.uptimeSeconds}s`}
           </span>
         </div>
 
-        {/* Center: System Telemetry */}
-        <div className="hidden md:flex items-center gap-4 text-xs font-mono text-slate-400">
-          <div className="flex items-center gap-1.5">
-            <Cpu className="w-3.5 h-3.5 text-purple-400" />
-            <span>{runtimeStatus.allocatedMemoryMB} MiB RAM</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
-            <span>OPFS ext4: RW</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {runtimeStatus.networkConnected ? (
-              <Wifi className="w-3.5 h-3.5 text-emerald-400" />
-            ) : (
-              <WifiOff className="w-3.5 h-3.5 text-slate-400" />
-            )}
-            <span>{runtimeStatus.networkConnected ? 'Relay Active' : 'Offline'}</span>
-          </div>
-        </div>
-
-        {/* Right: Quick OS Action Buttons */}
-        <div className="flex items-center gap-1 sm:gap-2">
+        {/* Right: macOS Menu Bar Controls */}
+        <div className="flex items-center gap-1.5">
           {/* Terminal Console Toggle */}
           <button
             onClick={() => setIsTerminalOpen(!isTerminalOpen)}
-            className={`p-1.5 rounded-lg border text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`px-2.5 py-1 rounded-full text-[12px] font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
               isTerminalOpen
-                ? 'bg-purple-600/20 border-purple-500/40 text-purple-300'
-                : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+                ? 'bg-white/20 text-white shadow-inner'
+                : 'bg-white/[0.08] text-white/85 hover:bg-white/[0.15] hover:text-white'
             }`}
             title="Toggle Kernel Terminal & Command Shell"
           >
-            <Terminal className="w-4 h-4" />
+            <Terminal className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Shell</span>
-          </button>
-
-          {/* Audio Toggle */}
-          <button
-            onClick={() => setIsAudioEnabled(!isAudioEnabled)}
-            className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 text-xs transition-all cursor-pointer"
-            title={isAudioEnabled ? 'Mute Sound' : 'Enable Sound'}
-          >
-            {isAudioEnabled ? (
-              <Volume2 className="w-4 h-4 text-emerald-400" />
-            ) : (
-              <VolumeX className="w-4 h-4 text-slate-400" />
-            )}
           </button>
 
           {/* Fullscreen Toggle */}
           <button
             onClick={toggleFullscreen}
-            className="p-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 text-xs transition-all cursor-pointer"
+            className="p-1.5 rounded-full bg-white/[0.08] text-white/85 hover:bg-white/[0.15] hover:text-white text-xs transition-all cursor-pointer"
             title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
           >
             {isFullscreen ? (
-              <Minimize2 className="w-4 h-4" />
+              <Minimize2 className="w-3.5 h-3.5" />
             ) : (
-              <Maximize2 className="w-4 h-4" />
+              <Maximize2 className="w-3.5 h-3.5" />
             )}
           </button>
 
           {/* Shutdown Button */}
           <button
             onClick={onShutdown}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-semibold transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ff453a]/15 hover:bg-[#ff453a]/25 text-[#ff6961] border border-[#ff453a]/25 text-[12px] font-medium transition-all cursor-pointer"
             title="Shutdown and sync OPFS filesystem"
           >
             <Power className="w-3.5 h-3.5" />
@@ -244,13 +243,6 @@ export const Desktop: React.FC<DesktopProps> = ({
         onClick={handlePointerLock}
         className="relative flex-1 min-h-0 w-full flex flex-col items-stretch justify-start bg-black overflow-hidden select-none cursor-default"
       >
-        {/* Overlay Helper Badge */}
-        <div className="absolute top-4 left-4 z-20 pointer-events-none">
-          <div className="px-3 py-1.5 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 text-[11px] text-slate-300 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span>Click inside desktop to focus keyboard input</span>
-          </div>
-        </div>
 
         {/* Initializing / Loading Overlay over canvas while Wayland or Plasma is spinning up */}
         {!runtimeStatus.waylandActive && runtimeStatus.state !== 'running' && (
