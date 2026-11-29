@@ -579,6 +579,7 @@
 
   // Lay the canvas over #screen, with as many pixels as the server's screen has at its scale.
   let screenNow = [1024, 768, 1];
+  let lastAlignW = -1, lastAlignH = -1;
   const align = (v, t) => {
     const s = screen();
     const [w, h, scale] = screenNow = serverSize(v, t);
@@ -590,8 +591,12 @@
     gl.uniform2f(uniforms.screen, w, h);
     if (s) {
       const box = s.getBoundingClientRect();
-      canvas.style.width = box.width + "px";
-      canvas.style.height = box.height + "px";
+      if (box.width !== lastAlignW || box.height !== lastAlignH) {
+        lastAlignW = box.width;
+        lastAlignH = box.height;
+        canvas.style.width = box.width + "px";
+        canvas.style.height = box.height + "px";
+      }
     }
   };
 
@@ -651,14 +656,20 @@
   };
 
   // ---- one frame
+  let cachedMemBuf = null, cachedView = null, cachedW32 = null;
   const frame = () => {
     if (!table || !os || !os.memory) {
       return;
     }
     const memory = os.memory;
     const buffer = memory.buffer;
-    const v = new DataView(buffer);
-    const w32 = new Int32Array(buffer);
+    if (buffer !== cachedMemBuf) {
+      cachedMemBuf = buffer;
+      cachedView = new DataView(buffer);
+      cachedW32 = new Int32Array(buffer);
+    }
+    const v = cachedView;
+    const w32 = cachedW32;
     const t = table.address;
     const now = performance.now();
     if (t + table.header + table.slots * table.slotSize > buffer.byteLength || v.getUint32(t + H_MAGIC, true) !== MAGIC
@@ -716,6 +727,16 @@
     let frameBytes = 0, frameFull = 0, frameRects = 0;
     for (let i = 0; i < table.slots; i++) {
       const at = base + i * table.slotSize;
+      // Fast-skip empty slots without allocating a slot object or geometry array.
+      const seqFast = Atomics.load(w32, at >> 2);
+      if (!(seqFast & 1) && !w32[(at + S_ID) >> 2]) {
+        const oldSurface = surfaces.get(i);
+        if (oldSurface) {
+          retire(oldSurface);
+          surfaces.delete(i);
+        }
+        continue;
+      }
       const s = readSlot(v, w32, at);
       let surface = surfaces.get(i);
       if (!s.id || !s.buffer || !s.bw || !s.bh) {
@@ -1667,13 +1688,18 @@
     if (sc) {
       const box = sc.getBoundingClientRect();
       const k = box.width / screenNow[0];
-      const st = chromeRoot.style;
-      st.display = "block";
-      st.left = "0px";
-      st.top = "0px";
-      st.width = screenNow[0] + "px";
-      st.height = screenNow[1] + "px";
-      st.transform = "scale(" + k + ")";
+      if (chromeRoot._lastW !== screenNow[0] || chromeRoot._lastH !== screenNow[1] || chromeRoot._lastK !== k) {
+        chromeRoot._lastW = screenNow[0];
+        chromeRoot._lastH = screenNow[1];
+        chromeRoot._lastK = k;
+        const st = chromeRoot.style;
+        st.display = "block";
+        st.left = "0px";
+        st.top = "0px";
+        st.width = screenNow[0] + "px";
+        st.height = screenNow[1] + "px";
+        st.transform = "scale(" + k + ")";
+      }
     }
     const byId = new Map(windows.map((s) => [s.id, s]));
     const decorated = [], minimized = [];

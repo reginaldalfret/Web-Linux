@@ -1197,34 +1197,40 @@
   // ---- in a Worker: a context of our own; presents go to the page as ImageBitmaps.
   if (inWorker) {
     let ex = null, canvas = null, gl = null, startMemory = null;
-    const watch = { table: null, timer: 0, sent: new Map(), hidden: false };	// slot -> the present sent for it
+    const watch = { table: null, timer: 0, sent: new Map(), hidden: false, memBuf: null, w32: null };	// slot -> the present sent for it
     const S_SEQ = 0, S_ID = 4, S_PRESENT = 56, S_BUFFER_LO = 60, S_BUFFER_HI = 64, S_FORMAT = 72, S_GPU_SERIAL = 244;
     const watchTable = () => {
+      watch.timer = 0;
       const t = watch.table;
       // (Not while the page is hidden: it draws nothing then, and a frame is sent for each window when it is
       // shown again, its present being newer than the one sent last.)
-      if (!ex || !ex.grab || !t || watch.hidden) {
-        return;
-      }
-      const w32 = new Int32Array(ex.memory.buffer);
-      if (t.address + t.header + t.slots * t.slotSize > w32.byteLength) {
-        return;
-      }
-      const done = Atomics.load(w32, ix32(ex.ring + H_DONE));
-      for (let i = 0; i < t.slots; i++) {
-        const at = t.address + t.header + i * t.slotSize;
-        const seq = Atomics.load(w32, ix32(at));
-        if ((seq & 1) || !w32[ix32(at + S_ID)] || w32[ix32(at + S_FORMAT)] !== 2) {
-          continue;
+      if (ex && ex.grab && t && !watch.hidden) {
+        if (ex.memory.buffer !== watch.memBuf) {
+          watch.memBuf = ex.memory.buffer;
+          watch.w32 = new Int32Array(watch.memBuf);
         }
-        const present = w32[ix32(at + S_PRESENT)] >>> 0, res = w32[ix32(at + S_BUFFER_LO)] >>> 0;
-        const pid = w32[ix32(at + S_BUFFER_HI)] >>> 0, serial = w32[ix32(at + S_GPU_SERIAL)];
-        if (Atomics.load(w32, ix32(at)) !== seq || (t.gpuPid && pid !== t.gpuPid) || watch.sent.get(i) === present
-            || ((done - serial) | 0) < 0) {
-          continue;
+        const w32 = watch.w32;
+        if (t.address + t.header + t.slots * t.slotSize <= w32.byteLength) {
+          const done = Atomics.load(w32, ix32(ex.ring + H_DONE));
+          for (let i = 0; i < t.slots; i++) {
+            const at = t.address + t.header + i * t.slotSize;
+            const seq = Atomics.load(w32, ix32(at));
+            if ((seq & 1) || !w32[ix32(at + S_ID)] || w32[ix32(at + S_FORMAT)] !== 2) {
+              continue;
+            }
+            const present = w32[ix32(at + S_PRESENT)] >>> 0, res = w32[ix32(at + S_BUFFER_LO)] >>> 0;
+            const pid = w32[ix32(at + S_BUFFER_HI)] >>> 0, serial = w32[ix32(at + S_GPU_SERIAL)];
+            if (Atomics.load(w32, ix32(at)) !== seq || (t.gpuPid && pid !== t.gpuPid) || watch.sent.get(i) === present
+                || ((done - serial) | 0) < 0) {
+              continue;
+            }
+            watch.sent.set(i, present);
+            ex.grab(0, res, present);
+          }
         }
-        watch.sent.set(i, present);
-        ex.grab(0, res, present);
+      }
+      if (watch.table && !watch.hidden) {
+        watch.timer = setTimeout(watchTable, watch.sent.size > 0 ? 4 : 16);
       }
     };
     self.onmessage = (event) => {
@@ -1235,15 +1241,16 @@
       }
       if (m.type === "hidden") {
         watch.hidden = !!m.hidden;
+        if (!watch.hidden && watch.table && !watch.timer) {
+          watch.timer = setTimeout(watchTable, 4);
+        }
         return;
       }
       if (m.type === "table") {
-        // The window server's surface table (wlserver/README.md): watched from here every 2 ms, so that a GPU
-        // window's new frame is blitted and on its way to the page as soon as the slot names it and the ring's
-        // done has passed its gpu_serial, not only when display.js asks at its next frame.
+        // The window server's surface table (wlserver/README.md): watched adaptively (4ms active, 16ms idle).
         watch.table = m;
-        if (!watch.timer) {
-          watch.timer = setInterval(watchTable, 2);
+        if (!watch.timer && !watch.hidden) {
+          watch.timer = setTimeout(watchTable, 16);
         }
         return;
       }
@@ -1624,7 +1631,11 @@
           gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
           gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
           gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, m.bitmap);
+          if (t.w === m.w && t.h === m.h) {
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, m.bitmap);
+          } else {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, m.bitmap);
+          }
           m.bitmap.close();
           t.w = m.w;
           t.h = m.h;
