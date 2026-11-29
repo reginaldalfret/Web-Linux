@@ -312,8 +312,8 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
       const guestCpus = Math.min(4, Math.max(3, pool));
       let bootCmdline = `maxcpus=${guestCpus} root=/dev/ram0 rootfstype=ramfs init=/init console=hvc console=ttyS0 epoch=${epoch} rvtab=${this.tabId} term=120x30 wasm_pool=${pool} mem=${memoryMB}M wasm_cache_max=256 distro=${options.manifest.id}`;
 
-      // Autostart setting: KDE Plasma autostarts directly; GNOME and XFCE launch via profile session command
-      if (options.autostartDesktop && isKde) {
+      // Autostart setting: Debian launches via patched desktop wrapper after shellReady; other KDE distros launch via session script
+      if (options.autostartDesktop && isKde && options.manifest.id !== 'debian-firefox') {
         bootCmdline += ` autostart=1`;
       } else {
         bootCmdline += ` autostart=0`;
@@ -512,8 +512,8 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         this.cachedKernelBuffer = null;
         this.cachedInitrdBuffer = null;
 
-        // Multi-Desktop Session Launch (Debian GNOME/XFCE, Ubuntu GNOME 46, Ubuntu KDE Plasma 5.27, Arch KDE 6, openSUSE Tumbleweed KDE 6, Fedora 45 KDE 6)
-        if ((options.desktop === 'gnome' || options.desktop === 'xfce' || options.desktop === 'ubuntu-gnome' || options.desktop === 'ubuntu-kde' || options.desktop === 'arch-kde' || options.desktop === 'opensuse-tumbleweed-kde' || options.desktop === 'fedora-kde' || options.desktop === 'alpine-kde') && options.autostartDesktop) {
+        // Multi-Desktop Session Launch (Debian GNOME/XFCE/KDE, Ubuntu GNOME 46, Ubuntu KDE Plasma 5.27, Arch KDE 6, openSUSE Tumbleweed KDE 6, Fedora 45 KDE 6, Alpine KDE 6)
+        if ((options.desktop === 'gnome' || options.desktop === 'xfce' || options.desktop === 'ubuntu-gnome' || options.desktop === 'ubuntu-kde' || options.desktop === 'arch-kde' || options.desktop === 'opensuse-tumbleweed-kde' || options.desktop === 'fedora-kde' || options.desktop === 'alpine-kde' || isDebianFirefox) && options.autostartDesktop) {
           const profile = DEBIAN_DESKTOP_PROFILES[options.desktop];
           this.log(`[Desktop Launcher] Waiting for guest shell readiness to launch ${profile?.name || options.desktop}...`);
           
@@ -527,7 +527,10 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           // Provision dedicated session launcher scripts
           await this.provisionDesktopLaunchers();
 
-          if (options.desktop === 'alpine-kde') {
+          if (isDebianFirefox) {
+            this.log(`[Desktop Launcher] Launching Debian 13 KDE Plasma 6 with VirGL acceleration...`);
+            await this.runCommand(`sh -c 'debian /usr/local/bin/desktop wayland plasma-native >/root/debian-desktop.log 2>&1 &'`, 5000);
+          } else if (options.desktop === 'alpine-kde') {
             this.log(`[Desktop Launcher] Executing verified Alpine 3.24.4 KDE Plasma 6 session script: /usr/local/bin/alpine-kde-session`);
             const launchRes = await this.runCommand(`alpine-kde /usr/local/bin/alpine-kde-session`, 25000);
             if (launchRes.exitCode !== 0) {
@@ -1023,10 +1026,25 @@ EOF
 chmod +x /ubuntu/usr/local/bin/ubuntu-kde-session
 fi`;
 
+    const qt6VirglPatchScript =
+`for f in /arch/usr/local/bin/arch-kde-session /opensuse/usr/local/bin/opensuse-kde-session /fedora/usr/local/bin/fedora-kde-session /alpine/usr/local/bin/alpine-kde-session; do
+  if [ -f "$f" ]; then
+    sed -i 's/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext LIBGL_ALWAYS_SOFTWARE=1 nohup plasmashell/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext nohup plasmashell/g' "$f"
+    if ! grep -q "dbus-update-activation-environment" "$f"; then
+      sed -i '/export VTEST_SOCKET_NAME=/a\\  unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND QMLSCENE_DEVICE\\n  command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>/dev/null || true' "$f"
+    fi
+  fi
+done
+if [ -f /debian/usr/local/bin/desktop ]; then
+  sed -i 's/unset QT_QUICK_BACKEND$/unset QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE QMLSCENE_DEVICE/' /debian/usr/local/bin/desktop
+  sed -i 's/dbus-update-activation-environment __EGL_VENDOR_LIBRARY_FILENAMES=\\/nonexistent/dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>\\/dev\\/null || true/' /debian/usr/local/bin/desktop
+fi`;
+
     await this.runCommand(gnomeSessionScript, 5000);
     await this.runCommand(xfceSessionScript, 5000);
     await this.runCommand(ubuntuGnomeSessionScript, 5000);
     await this.runCommand(ubuntuKdeSessionScript, 5000);
+    await this.runCommand(qt6VirglPatchScript, 5000);
     this.log(`[Desktop Launcher] Provisioned desktop session entrypoints.`);
   }
 

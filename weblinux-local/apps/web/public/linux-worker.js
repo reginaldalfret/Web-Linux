@@ -731,7 +731,7 @@
       user_executable_params = {
         data_start: data_start,
         table_start: table_start,
-        table_min: wasm_table_min(user_bytes),
+        table_min: wasm_table_min(new Uint8Array(memory.buffer, Number(bin_start), program_size)),
       };
 
       // We release our reference already, just to be sure. The promise chain will still have a reference until the

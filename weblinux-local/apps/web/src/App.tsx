@@ -66,9 +66,14 @@ export const App: React.FC = () => {
     });
 
     let logQueue: string[] = [];
+    let serialBuffer = '';
     let logFlushTimer: ReturnType<typeof setTimeout> | null = null;
     const flushLogs = () => {
       logFlushTimer = null;
+      if (serialBuffer.length > 0) {
+        logQueue.push(serialBuffer);
+        serialBuffer = '';
+      }
       if (logQueue.length === 0) return;
       const batch = logQueue;
       logQueue = [];
@@ -81,7 +86,22 @@ export const App: React.FC = () => {
     };
 
     const unsubLogs = adapter.onLogMessage(msg => {
-      logQueue.push(msg);
+      if (msg.startsWith('[')) {
+        if (serialBuffer.length > 0) {
+          logQueue.push(serialBuffer);
+          serialBuffer = '';
+        }
+        logQueue.push(msg);
+      } else {
+        serialBuffer += msg.replace(/\r\n/g, '\n').replace(/\r/g, '');
+        if (serialBuffer.includes('\n')) {
+          const parts = serialBuffer.split('\n');
+          serialBuffer = parts.pop() ?? '';
+          for (const part of parts) {
+            if (part.length > 0) logQueue.push(part);
+          }
+        }
+      }
       if (logFlushTimer === null) {
         logFlushTimer = setTimeout(flushLogs, 120);
       }
@@ -213,15 +233,15 @@ export const App: React.FC = () => {
     notes: 'Primary validated tier.',
   };
 
+  const isViewportLocked = currentPage === 'landing' || currentPage === 'boot' || currentPage === 'desktop';
+
   return (
-    <div className={`flex flex-col bg-[#090a0f] text-slate-100 ${currentPage === 'desktop' ? 'h-screen w-screen overflow-hidden' : 'min-h-screen'}`}>
-      {/* Navbar: hidden when in active full desktop session */}
-      {currentPage !== 'desktop' && (
+    <div className={`flex flex-col bg-[#090a0f] text-slate-100 ${isViewportLocked ? 'h-screen w-screen overflow-hidden' : 'min-h-screen'}`}>
+      {/* Navbar: hidden on landing (integrated macOS window bar) and active full desktop session */}
+      {currentPage !== 'desktop' && currentPage !== 'landing' && (
         <Navbar
-          currentPage={currentPage}
           onNavigate={(page) => setCurrentPage(page)}
-          onLaunch={handleLaunch}
-          runtimeState={runtimeStatus.state}
+          overlay={currentPage === 'boot'}
         />
       )}
 
@@ -229,7 +249,7 @@ export const App: React.FC = () => {
       <main className="flex-1 min-h-0 flex flex-col">
         {currentPage === 'landing' && (
           <Landing
-            onLaunch={() => handleLaunch()}
+            onNavigate={(page) => setCurrentPage(page)}
             onSelectDistro={(id) => {
               const distroId = id as DistributionId;
               setSelectedDistro(distroId);
@@ -267,23 +287,23 @@ export const App: React.FC = () => {
         {(currentPage === 'boot' || currentPage === 'desktop') && (
           <div className="relative flex-1 min-h-0 w-full h-full flex flex-col overflow-hidden">
             {currentPage === 'boot' && (
-              <div className="absolute inset-0 z-50 bg-[#090a0f] overflow-y-auto">
+              <div className="absolute inset-0 z-50 overflow-hidden">
                 <BootScreen
                   manifest={currentManifest}
-                  desktop={selectedDesktop}
-                  runtimeStatus={runtimeStatus}
                   logs={logs}
                   onCancel={handleShutdown}
                 />
               </div>
             )}
-            <Desktop
-              manifest={currentManifest}
-              desktop={selectedDesktop}
-              runtimeStatus={runtimeStatus}
-              onShutdown={handleShutdown}
-              logs={logs}
-            />
+            <div className={currentPage === 'boot' ? 'invisible pointer-events-none flex-1 min-h-0' : 'flex-1 min-h-0 w-full h-full'}>
+              <Desktop
+                manifest={currentManifest}
+                desktop={selectedDesktop}
+                runtimeStatus={runtimeStatus}
+                onShutdown={handleShutdown}
+                logs={logs}
+              />
+            </div>
           </div>
         )}
 
@@ -294,8 +314,8 @@ export const App: React.FC = () => {
         {currentPage === 'docs' && <Documentation />}
       </main>
 
-      {/* Footer: hidden during full desktop view */}
-      {currentPage !== 'desktop' && currentPage !== 'boot' && <Footer />}
+      {/* Footer: hidden on single-page landing, boot, and desktop views */}
+      {!isViewportLocked && <Footer />}
     </div>
   );
 };

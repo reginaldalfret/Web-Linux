@@ -19,6 +19,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { DistributionManifest, DesktopEnvironmentId, RuntimeStatus } from '../../../../runtime/types';
+import { getDistroBranding } from '../utils/distroBranding';
 import { WasmLinuxAdapter } from '../../../../runtime/adapters/WasmLinuxAdapter';
 
 interface DesktopProps {
@@ -163,30 +164,17 @@ export const Desktop: React.FC<DesktopProps> = ({
           </div>
           <div className="h-3.5 w-px bg-white/15" />
           <div className="flex items-center gap-2">
-            <img
-              src={
-                ({
-                  'debian-firefox': '/branding/debian/debian-logo-red.svg',
-                  'ubuntu-kde-epiphany': '/branding/ubuntu/ubuntu-logo.svg',
-                  'arch-kde': '/branding/arch/archlinux-logo.svg',
-                  'opensuse-tumbleweed-kde': '/branding/opensuse/logo-square.svg',
-                  'fedora-kde': '/branding/fedora/fedora-logo.svg',
-                  'alpine-kde': '/branding/alpine/alpine-icon.svg',
-                } as Record<string, string>)[manifest.id] ?? '/branding/debian/debian-logo-red.svg'
-              }
-              alt=""
-              className="w-4 h-4 object-contain shrink-0"
-            />
-            <span className="font-semibold text-[13px] tracking-tight text-white/95 font-sans">
-              {({
-                'debian-firefox': 'Debian Linux',
-                'ubuntu-kde-epiphany': 'Ubuntu Linux',
-                'arch-kde': 'Arch Linux',
-                'opensuse-tumbleweed-kde': 'openSUSE Tumbleweed',
-                'fedora-kde': 'Fedora Linux',
-                'alpine-kde': 'Alpine Linux',
-              } as Record<string, string>)[manifest.id] ?? manifest.name}
-            </span>
+            {(() => {
+              const { logo, name } = getDistroBranding(manifest.id, manifest.name);
+              return (
+                <>
+                  <img src={logo} alt="" className="w-4 h-4 object-contain shrink-0" />
+                  <span className="font-semibold text-[13px] tracking-tight text-white/95 font-sans">
+                    {name}
+                  </span>
+                </>
+              );
+            })()}
           </div>
           <span className="text-[11px] font-medium tabular-nums text-white/75 bg-white/[0.08] border border-white/[0.08] px-2.5 py-0.5 rounded-full">
             Uptime:{' '}
