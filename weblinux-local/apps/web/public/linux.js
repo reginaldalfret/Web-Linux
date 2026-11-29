@@ -92,7 +92,10 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
     const context = canvas.getContext("2d");
     let image = null, image_words = null;
     const draw = () => {
-      if (fb) {
+      // Skip legacy fbdev 2D canvas blit once Wayland display.js is actively presenting #display-canvas.
+      const disp = document.getElementById("display-canvas");
+      const waylandActive = disp && disp.style.display === "block";
+      if (fb && !waylandActive) {
         if (!image || canvas.width != fb.width || canvas.height != fb.height) {
           canvas.width = fb.width;
           canvas.height = fb.height;
@@ -109,7 +112,11 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
           context.putImageData(image, 0, 0);
         }
       }
-      requestAnimationFrame(draw);
+      if (!waylandActive) {
+        requestAnimationFrame(draw);
+      } else {
+        setTimeout(draw, 500);
+      }
     };
     requestAnimationFrame(draw);
 
@@ -706,7 +713,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
   /// Runners kept ready for the next tasks: Workers that have loaded their script and instantiated vmlinux, which
   /// together is most of the time it takes to create a task. Filled when the first task is created.
   const spare_runners = [];
-  const SPARE_RUNNERS = 8;
+  const SPARE_RUNNERS = (typeof navigator != "undefined" && (navigator.deviceMemory || 8) <= 8) ? 3 : 6;
 
   /**
    * Create and run one task. This task has been switch_to():ed by the scheduler for the first time.
@@ -838,9 +845,9 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       jit_code: jit_code,
       jit_cell: jit_cell,
       dl: dl_enabled,
-      dl_modules: dl_enabled || share_programs ? dl_modules : null,
+      dl_modules: options.runner_type === "spare" ? null : (dl_enabled || share_programs ? dl_modules : null),
       share_programs: share_programs,
-      jit_modules: jit_share ? jit_modules : null,
+      jit_modules: options.runner_type === "spare" ? null : (jit_share ? jit_modules : null),
       jit_share: jit_share,
       jit_gate: jit_gate.buffer,
       sigfix_off: typeof location != "undefined" && /[?&]sigfix=0(&|$)/.test(location.search),

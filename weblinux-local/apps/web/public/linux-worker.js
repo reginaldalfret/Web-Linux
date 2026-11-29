@@ -678,10 +678,16 @@
     wasm_load_executable: (bin_start, bin_end, data_start, table_start) => {
       programs_loaded++;
       program_size = Number(bin_end) - Number(bin_start);
-      // (18) Was the program linked with the musl whose __libc_handle_signal reads info_param from address 12 (the
-      // code of that read: global.get 0, i64.const 4, i64.const 8, i64.add, i64.load)? Only then does the runtime
-      // deliver its signals itself; a program linked with the fixed musl is left to its own.
-      {
+      const program_key = share_programs ? "program:" + dl_key(Number(bin_start), program_size) : null;
+      const meta_cache = (self.__rv_program_meta_cache ||= new Map());
+      const meta = program_key ? meta_cache.get(program_key) : null;
+      if (meta) {
+        old_signal_read = meta.old_signal_read;
+        user_executable_may_cache = meta.may_cache;
+      } else {
+        // (18) Was the program linked with the musl whose __libc_handle_signal reads info_param from address 12 (the
+        // code of that read: global.get 0, i64.const 4, i64.const 8, i64.add, i64.load)? Only then does the runtime
+        // deliver its signals itself; a program linked with the fixed musl is left to its own.
         const code = new Uint8Array(memory.buffer, Number(bin_start), program_size);
         const look = [0x23, 0x80, 0x80, 0x80, 0x80, 0x00, 0x42, 0x04, 0x42, 0x08, 0x7c, 0x29, 0x03, 0x00];
         old_signal_read = false;
@@ -695,20 +701,22 @@
             break;
           }
         }
+        const hashBytes = new Uint8Array(memory.buffer).slice(bin_start, bin_end);
+        user_executable_may_cache = jit_cache && jit_cache_program ?
+          crypto.subtle.digest("SHA-256", hashBytes).then((digest) =>
+            Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("") == jit_cache_program,
+            () => false) : null;
+        if (program_key) {
+          meta_cache.set(program_key, { old_signal_read, may_cache: user_executable_may_cache });
+        }
       }
-      const user_bytes = new Uint8Array(memory.buffer).slice(bin_start, bin_end);
-      // (29) Whether these bytes are the one program that may use the store of translated code (see __rv_jit_cache).
-      user_executable_may_cache = jit_cache && jit_cache_program ?
-        crypto.subtle.digest("SHA-256", user_bytes).then((digest) =>
-          Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("") == jit_cache_program,
-          () => false) : null;
       // (27) The same program is compiled once: by content, from the modules the page has, else here and told to the page.
-      const program_key = share_programs ? "program:" + dl_key(Number(bin_start), program_size) : null;
       const program_have = program_key ? dl_shared.get(program_key) : undefined;
       if (program_have) {
         user_executable = Promise.resolve(program_have);
         port.postMessage({ method: "dl_load", key: program_key, how: "shared", size: program_size, runner: runner_name, us: 0 });
       } else {
+        const user_bytes = new Uint8Array(memory.buffer).slice(bin_start, bin_end);
         user_executable = firefox_compile_retry_async(() => jit_program_compile(user_bytes));
         if (program_key) {
           user_executable.then((module) => {
@@ -1522,13 +1530,25 @@
             // 16-byte key at `key` into [buf, buf + len); returns its length (more than len: nothing copied),
             // or -1 if there is none. op 1: keep [buf, buf + len) as the record of `key`; 0, or -1 if not kept
             // (there already is one, or the store is full). -2: there is no store, or not for this program.
-            __rv_jit_cache: (op, key, buf, len) => {
-              if (!jit_cache || !jit_cache_ok) {
-                return Ulong(-2);
-              }
-              const words = new Int32Array(jit_cache);
-              const bytes = new Uint8Array(jit_cache);
-              const mem = new Uint8Array(memory.buffer);
+            __rv_jit_cache: (() => {
+              let jcBuf = null, jcWords = null, jcBytes = null;
+              let memBuf = null, memBytes = null;
+              return (op, key, buf, len) => {
+                if (!jit_cache || !jit_cache_ok) {
+                  return Ulong(-2);
+                }
+                if (jit_cache !== jcBuf) {
+                  jcBuf = jit_cache;
+                  jcWords = new Int32Array(jit_cache);
+                  jcBytes = new Uint8Array(jit_cache);
+                }
+                if (memory.buffer !== memBuf) {
+                  memBuf = memory.buffer;
+                  memBytes = new Uint8Array(memBuf);
+                }
+                const words = jcWords;
+                const bytes = jcBytes;
+                const mem = memBytes;
               const k = Number(key), b = Number(buf), n = Number(len);
               const capacity = words[2], mask = capacity - 1, data_cap = words[3], index = 64, data = index + 32 * capacity;
               const find = () => {
@@ -1592,7 +1612,8 @@
               Atomics.store(words, 1, 0);
               Atomics.notify(words, 1, 1);
               return Ulong(result);
-            },
+              };
+            })(),
             __wasm_abort: () => {
               debugger
               throw WebAssembly.RuntimeError('abort');

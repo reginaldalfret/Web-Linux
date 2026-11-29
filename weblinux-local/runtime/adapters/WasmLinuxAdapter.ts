@@ -310,7 +310,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         options.desktop === 'alpine-kde';
 
       const guestCpus = Math.min(4, Math.max(3, pool));
-      let bootCmdline = `maxcpus=${guestCpus} nohz_full=0,2-63 rcu_nocbs=0,2-63 root=/dev/ram0 rootfstype=ramfs init=/init console=hvc console=ttyS0 epoch=${epoch} rvtab=${this.tabId} term=120x30 wasm_pool=${pool} mem=${memoryMB}M wasm_cache_max=256 distro=${options.manifest.id}`;
+      let bootCmdline = `maxcpus=${guestCpus} root=/dev/ram0 rootfstype=ramfs init=/init console=hvc console=ttyS0 epoch=${epoch} rvtab=${this.tabId} term=120x30 wasm_pool=${pool} mem=${memoryMB}M wasm_cache_max=256 distro=${options.manifest.id}`;
 
       // Autostart setting: KDE Plasma autostarts directly; GNOME and XFCE launch via profile session command
       if (options.autostartDesktop && isKde) {
@@ -444,6 +444,9 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
       // 8. Console and log callbacks
       const consoleWrite = (data: string) => {
         this.bootOutput += data;
+        if (this.bootOutput.length > 262144) {
+          this.bootOutput = this.bootOutput.slice(-131072);
+        }
         this.log(data);
 
         // Check for shell prompt
@@ -473,12 +476,15 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
             const shaResp = await fetch('/rv.sha256');
             const rvSha = shaResp.ok ? (await shaResp.text()).trim() : '';
             if (/^[0-9a-f]{64}$/.test(rvSha)) {
-              jitCache = await jc.open({
+              const cacheBuffer = await jc.open({
                 megabytes: 128,
                 program: rvSha,
-                base: options.manifest.imageSource.baseUri || null,
+                base: rootUrl || options.manifest.imageSource.baseUri || null,
                 log: (m: string) => this.log(m),
               });
+              if (cacheBuffer) {
+                jitCache = { buffer: cacheBuffer, program: rvSha };
+              }
             }
           }
         } catch (jcErr) {
@@ -502,6 +508,9 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         );
 
         (window as any).linuxOs = this.activeOs;
+        // Release ~22.4 MB of cached kernel/initrd buffers once instantiated.
+        this.cachedKernelBuffer = null;
+        this.cachedInitrdBuffer = null;
 
         // Multi-Desktop Session Launch (Debian GNOME/XFCE, Ubuntu GNOME 46, Ubuntu KDE Plasma 5.27, Arch KDE 6, openSUSE Tumbleweed KDE 6, Fedora 45 KDE 6)
         if ((options.desktop === 'gnome' || options.desktop === 'xfce' || options.desktop === 'ubuntu-gnome' || options.desktop === 'ubuntu-kde' || options.desktop === 'arch-kde' || options.desktop === 'opensuse-tumbleweed-kde' || options.desktop === 'fedora-kde' || options.desktop === 'alpine-kde') && options.autostartDesktop) {
