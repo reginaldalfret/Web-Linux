@@ -161,7 +161,8 @@ let lost = false;       // the browser took the files away (storage_lost)
 let saved_at = 0;       // when `map` was last written (or the files opened), ms since the epoch
 const dirty = new Set();   // pieces the machine wrote to in this visit
 const mirror = new Map();  // piece -> Uint8Array: a copy in memory of a piece that is in `data` (see "When the browser takes the files away")
-const MIRROR_KEEP = 256 * 1048576, MIRROR_BASE = 128 * 1048576;  // bytes of copies, for a disk that is kept / one of the image
+const LOW_HOST_MEM = typeof navigator != "undefined" && (navigator.deviceMemory || 8) <= 8;
+const MIRROR_KEEP = (LOW_HOST_MEM ? 128 : 256) * 1048576, MIRROR_BASE = (LOW_HOST_MEM ? 64 : 128) * 1048576;  // bytes of copies, for a disk that is kept / one of the image
 const PROBE_EVERY = 5000;  // ms between looks at whether the files are still there, while the disk is idle
 let probed_at = 0;
 const MEMORY_CLEAN = 160;  // pieces of a disk of the image that are only in memory and clean (fetched again if wanted) at the most
