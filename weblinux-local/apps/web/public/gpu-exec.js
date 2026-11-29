@@ -335,11 +335,15 @@
 
     // One turn: what is in the ring, then what has finished since the last turn.
     turn() {
-      const w32 = new Int32Array(this.memory.buffer);
+      if (this.memory.buffer !== this._memBuf) {
+        this._memBuf = this.memory.buffer;
+        this._w32 = new Int32Array(this._memBuf);
+      }
+      const w32 = this._w32;
       const r = this.ring;
       Atomics.add(w32, ix32(r + H_EXEC_HEARTBEAT), 1);
       if (w32[ix32(r + H_MAGIC)] !== RING_MAGIC) {
-        return;
+        return 0;
       }
       const size = w32[ix32(r + H_DATA_SIZE)], data = r + w32[ix32(r + H_DATA_OFF)];
       const t0 = performance.now();
@@ -370,6 +374,9 @@
             this.processed = serial;
             this.ctxProcessed.set(ctx, serial);
             n++;
+            if ((n & 15) === 0) {
+              Atomics.add(w32, ix32(r + H_EXEC_HEARTBEAT), 1);
+            }
           }
         }
         Atomics.store(w32, ix32(r + H_TAIL), (tail + used) | 0);
@@ -382,6 +389,7 @@
         this.stats.maxExecMs = Math.max(this.stats.maxExecMs, dt);
       }
       this.complete(w32);
+      return n;
     }
 
     // Raise `done` as far as the records in order allow.
@@ -775,6 +783,22 @@
       this.stats = { records: 0, submits: 0, bytes: 0, puts: 0, putBytes: 0, gets: 0, getBytes: 0, getMs: 0,
                      presents: 0, execMs: 0, lastExecMs: 0, maxExecMs: 0, copyMs: 0, errors: [] };
       this.onPresent = null;
+      // Shadow framebuffer bindings and scissor test so blitToCanvas avoids synchronous GL queries.
+      gl._readFbo = null;
+      gl._drawFbo = null;
+      gl._scissor = false;
+      const origBindFb = gl.bindFramebuffer.bind(gl);
+      gl.bindFramebuffer = (target, fb) => {
+        if (target === gl.READ_FRAMEBUFFER) gl._readFbo = fb;
+        else if (target === gl.DRAW_FRAMEBUFFER) gl._drawFbo = fb;
+        else if (target === gl.FRAMEBUFFER) { gl._readFbo = fb; gl._drawFbo = fb; }
+        origBindFb(target, fb);
+      };
+      const origEnable = gl.enable.bind(gl);
+      gl.enable = (cap) => { if (cap === gl.SCISSOR_TEST) gl._scissor = true; origEnable(cap); };
+      const origDisable = gl.disable.bind(gl);
+      gl.disable = (cap) => { if (cap === gl.SCISSOR_TEST) gl._scissor = false; origDisable(cap); };
+
       const handle = M.GL.registerContext(gl, { majorVersion: 2, minorVersion: 0, enableExtensionsByDefault: 1 });
       M.GL.makeContextCurrent(handle);
       const r = M._rvg_init();
@@ -810,20 +834,20 @@
       return b;
     }
     turn() {
-      // Queries: vrend asks WebGL for a query's result when the guest asks for it (GET_QUERY_RESULT), and WebGL
-      // never has it within the task that ended the query; vrend then keeps the query on a list that it looks at
-      // again only when a fence of its own retires (vrend_renderer_check_fences). Without that, Mesa's
-      // virgl_get_query_result read the query's buffer forever (mpv's timer queries: the player stood still
-      // after its first frame). So: a fence on every turn that has none outstanding, and a poll, which retires
-      // the last one (WebGL's fence is signalled by now: a turn is a later task) and so looks at the queries.
+      const processed = Executor.prototype.turn.call(this);
       if (this.M._rvg_fence && this.M._rvg_poll) {
-        const done = this.M._rvg_poll() >>> 0;
-        if (!this.queryFence || done >= this.queryFence) {
-          this.queryFence = (this.queryFence || 0) + 1;
+        if (this.queryFence) {
+          const done = this.M._rvg_poll() >>> 0;
+          if (done >= this.queryFence) {
+            this.queryFence = 0;
+          }
+        }
+        if (processed > 0 && !this.queryFence) {
+          this.queryFenceNext = (this.queryFenceNext || 0) + 1;
+          this.queryFence = this.queryFenceNext;
           this.M._rvg_fence(this.queryFence, 0);
         }
       }
-      Executor.prototype.turn.call(this);
     }
     complete(w32) {
       while (this.pending.length && this.pending[0].shown) {
@@ -849,6 +873,7 @@
         }
         case OP_CTX_DESTROY:
           M._rvg_ctx_destroy(ctx);
+          this.ctxProcessed.delete(ctx);
           break;
         case OP_RES_CREATE: {
           const res = w32[p];
@@ -939,9 +964,9 @@
     // The resource's texture into the canvas's own buffer (the Worker's present).
     blitToCanvas(t) {
       const gl = this.gl;
-      const read = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING), draw = gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING);
-      const scissor = gl.isEnabled(gl.SCISSOR_TEST);
-      gl.disable(gl.SCISSOR_TEST);
+      const read = gl._readFbo, draw = gl._drawFbo;
+      const scissor = gl._scissor;
+      if (scissor) gl.disable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.blitFbo);
       gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.texture, 0);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
@@ -953,9 +978,7 @@
       }
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, draw);
-      if (scissor) {
-        gl.enable(gl.SCISSOR_TEST);
-      }
+      if (scissor) gl.enable(gl.SCISSOR_TEST);
     }
     texture() {
       return null;	// (Worker only: the page has the imported bitmaps)
