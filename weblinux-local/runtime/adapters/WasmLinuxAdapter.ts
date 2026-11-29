@@ -529,7 +529,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
           if (isDebianFirefox) {
             this.log(`[Desktop Launcher] Launching Debian 13 KDE Plasma 6 with VirGL acceleration...`);
-            await this.runCommand(`sh -c 'debian /usr/local/bin/desktop wayland plasma-native >/root/debian-desktop.log 2>&1 &'`, 5000);
+            await this.runCommand(`sh -c 'RVGPU=1 debian /usr/local/bin/desktop wayland plasma-native >/root/debian-desktop.log 2>&1 &'`, 5000);
           } else if (options.desktop === 'alpine-kde') {
             this.log(`[Desktop Launcher] Executing verified Alpine 3.24.4 KDE Plasma 6 session script: /usr/local/bin/alpine-kde-session`);
             const launchRes = await this.runCommand(`alpine-kde /usr/local/bin/alpine-kde-session`, 25000);
@@ -1027,7 +1027,21 @@ chmod +x /ubuntu/usr/local/bin/ubuntu-kde-session
 fi`;
 
     const qt6VirglPatchScript =
-`for f in /arch/usr/local/bin/arch-kde-session /opensuse/usr/local/bin/opensuse-kde-session /fedora/usr/local/bin/fedora-kde-session /alpine/usr/local/bin/alpine-kde-session; do
+`for d in /arch /opensuse /fedora /alpine /debian; do
+  if [ -x "$d/usr/bin/systemsettings" ]; then
+    cat <<'WRAP' > "$d/usr/local/bin/systemsettings"
+#!/bin/sh
+if [ -f /tmp/runtime-root/rvgpu-0.ready ]; then
+  export GALLIUM_DRIVER=virpipe
+  export VTEST_SOCKET_NAME=/tmp/runtime-root/rvgpu-0
+  unset QT_QUICK_BACKEND QMLSCENE_DEVICE LIBGL_ALWAYS_SOFTWARE
+fi
+exec /usr/bin/systemsettings "$@"
+WRAP
+    chmod +x "$d/usr/local/bin/systemsettings"
+  fi
+done
+for f in /arch/usr/local/bin/arch-kde-session /opensuse/usr/local/bin/opensuse-kde-session /fedora/usr/local/bin/fedora-kde-session /alpine/usr/local/bin/alpine-kde-session; do
   if [ -f "$f" ]; then
     sed -i 's/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext LIBGL_ALWAYS_SOFTWARE=1 nohup plasmashell/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext nohup plasmashell/g' "$f"
     if ! grep -q "dbus-update-activation-environment" "$f"; then
