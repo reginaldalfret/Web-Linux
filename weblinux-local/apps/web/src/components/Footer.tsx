@@ -8,7 +8,7 @@ export const Footer: React.FC = () => {
         {/* Project info */}
         <div className="space-y-3 md:col-span-1">
           <div className="flex items-center gap-2">
-            <img src="/logo.jpg" alt="Web Linux" className="w-6 h-6 rounded-md object-cover border border-white/[0.12]" />
+            <img src="/logo.jpg" alt="Web Linux" className="w-7 h-7 object-contain mix-blend-lighten" />
             <span className="font-semibold tracking-tight text-sm font-sans">
               <span className="text-white/95">Web </span>
               <span className="bg-gradient-to-r from-[#0a84ff] via-[#30d158] to-[#ff453a] bg-clip-text text-transparent">
