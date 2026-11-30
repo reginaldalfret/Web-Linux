@@ -50,6 +50,8 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
   private cachedInitrdBuffer: ArrayBuffer | null = null;
   private graphicsMode: GraphicsMode = 'automatic';
   private shutdownPromise: Promise<void> | null = null;
+  private activeIntervals: Set<ReturnType<typeof setInterval>> = new Set();
+  private activeTimeouts: Set<ReturnType<typeof setTimeout>> = new Set();
 
   public static getInstance(): WasmLinuxAdapter {
     if (!WasmLinuxAdapter.instance) {
@@ -399,13 +401,13 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
       const diskConfig = [
         {
-          worker: `/disk-worker.js?v=${Date.now()}`,
+          worker: `/disk-worker.js`,
           url: rootUrl,
           name: rootDiskId,
           reset: !!options.freshRootDisk,
         },
         {
-          worker: `/disk-worker.js?v=${Date.now()}`,
+          worker: `/disk-worker.js`,
           url: `/disk/home/`,
           keep: true,
           name: homeDiskId,
@@ -698,6 +700,12 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
     return new Promise<CommandResult>((resolve) => {
       const timer = setInterval(() => {
+        if (!this.activeOs) {
+          clearInterval(timer);
+          this.activeIntervals.delete(timer);
+          resolve({ rc: null, ms: Math.round(performance.now() - began), out: '', exitCode: null, stdout: '', stderr: 'Runtime stopped', executionTimeMs: Math.round(performance.now() - began), timedOut: false });
+          return;
+        }
         const text = this.bootOutput.slice(startOffset);
         const match = text.match(pattern);
         const elapsed = performance.now() - began;
@@ -707,6 +715,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         }
 
         clearInterval(timer);
+        this.activeIntervals.delete(timer);
 
         const timedOut = !match && elapsed >= timeoutMs;
 
@@ -734,6 +743,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           timedOut,
         });
       }, 25);
+      this.activeIntervals.add(timer);
     });
   }
 
@@ -787,12 +797,29 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         }
       }
 
+      for (const t of this.activeIntervals) {
+        clearInterval(t);
+      }
+      this.activeIntervals.clear();
+      for (const t of this.activeTimeouts) {
+        clearTimeout(t);
+      }
+      this.activeTimeouts.clear();
+
       this.activeOs = null;
+      if (typeof window !== 'undefined') {
+        (window as any).linuxOs = null;
+      }
+      this.cachedKernelBuffer = null;
+      this.cachedInitrdBuffer = null;
+      this.bootOutput = '';
       this.resolveShellReady = null;
       this.shellReadyPromise = null;
       this.updateStatus({
         state: 'stopped',
         uptimeSeconds: 0,
+        allocatedMemoryMB: 0,
+        workerCount: 0,
         networkConnected: false,
         waylandActive: false,
         shellReady: false,
@@ -944,7 +971,6 @@ echo "[Ubuntu KDE Launcher] Preflight verified: plasmashell, konsole, dolphin in
 export HOME=/root USER=root SHELL=/bin/bash LANG=C.UTF-8
 export XDG_RUNTIME_DIR=/tmp/runtime-root
 export WAYLAND_DISPLAY=wayland-0
-export DISPLAY=:0
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=KDE
 export KDE_FULL_SESSION=true
@@ -1025,6 +1051,11 @@ fi`;
 
     const qt6VirglPatchScript =
 `for d in /arch /opensuse /fedora /alpine /debian; do
+  if [ -d "$d" ]; then
+    mkdir -p "$d/root/.config"
+    printf '[Basic Settings]\\nIndexing-Enabled=false\\n' > "$d/root/.config/baloofilerc"
+    rm -f "$d/usr/share/dbus-1/system-services/org.freedesktop.UDisks2.service" 2>/dev/null || true
+  fi
   if [ -x "$d/usr/bin/systemsettings" ]; then
     cat <<'WRAP' > "$d/usr/local/bin/systemsettings"
 #!/bin/sh
@@ -1040,6 +1071,11 @@ WRAP
 done
 for f in /arch/usr/local/bin/arch-kde-session /opensuse/usr/local/bin/opensuse-kde-session /fedora/usr/local/bin/fedora-kde-session /alpine/usr/local/bin/alpine-kde-session; do
   if [ -f "$f" ]; then
+    sed -i '/export DISPLAY=:0/d' "$f"
+    sed -i 's/export NO_AT_BRIDGE=1/export NO_AT_BRIDGE=1 QT_ACCESSIBILITY=0/' "$f"
+    if ! grep -q "NO_AT_BRIDGE" "$f"; then
+      sed -i '/export QT_QPA_PLATFORM=wayland/a\\export NO_AT_BRIDGE=1 QT_ACCESSIBILITY=0' "$f"
+    fi
     sed -i 's/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext LIBGL_ALWAYS_SOFTWARE=1 nohup plasmashell/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext nohup plasmashell/g' "$f"
     if ! grep -q "dbus-update-activation-environment" "$f"; then
       sed -i '/export VTEST_SOCKET_NAME=/a\\  unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND QMLSCENE_DEVICE\\n  command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>/dev/null || true' "$f"

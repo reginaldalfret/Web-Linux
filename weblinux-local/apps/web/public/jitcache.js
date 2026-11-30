@@ -445,6 +445,7 @@
         waiting.set(id, { resolve, reject });
         saver.postMessage(Object.assign({ id }, message), transfer || []);
       });
+      let storageChannel = null;
       const stop = async (why, remove) => {
         if (ended) {
           return;
@@ -465,6 +466,10 @@
         if (saver) {
           saver.terminate();
           saver = null;
+        }
+        if (storageChannel) {
+          try { storageChannel.close(); } catch {}
+          storageChannel = null;
         }
         for (const [, w] of waiting) {
           w.reject(new Error("stopped"));
@@ -555,8 +560,8 @@
         exports.save_now = save;
         // The disks tell what they see (disk-worker.js): the storage is gone, or full.
         if (typeof BroadcastChannel == "function") {
-          const channel = new BroadcastChannel("rvwasm-storage");
-          channel.onmessage = (event) => {
+          storageChannel = new BroadcastChannel("rvwasm-storage");
+          storageChannel.onmessage = (event) => {
             const m = event.data || {};
             if (m.type == "lost") {
               stop("the browser removed the site's storage", false);

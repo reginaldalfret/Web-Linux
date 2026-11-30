@@ -2,154 +2,138 @@
 
 > **"Your Linux. Your Browser. No Installation."**
 
-A public, client-side operating system platform that allows anyone to launch a genuine graphical Linux desktop directly inside a modern web browser without installing Linux, creating an account, paying for cloud VMs, or configuring hypervisors.
-
-Execution occurs 100% locally on the visitor's computer via WebAssembly, WebGL2/WebGPU, and the Origin Private File System (OPFS).
+A client-side operating system platform that boots six full **RISC-V 64-bit (`riscv64`) Linux + KDE Plasma** desktops directly inside a modern web browser — 100% locally via **WebAssembly**, **WebGL2 / VirGL (`vrend-webgl2`)**, and the **Origin Private File System (OPFS)** — with no cloud VMs, accounts, or hypervisors required.
 
 ---
 
-## 1. Architectural Highlights
+## 1. Supported Linux Distributions (Six KDE Plasma Profiles)
 
-- **Linux Kernel (`wasm64_nommu`):** Linux kernel compiled to 64-bit WebAssembly based on Joel Severin's `linux-wasm` with custom patches for atomic synchronization, signal frames, and sound devices.
-- **Process Concurrency:** Multi-threaded process model where every task runs in a Web Worker sharing a single 4–16 GiB `SharedArrayBuffer` via `Atomics.wait`/`notify`.
-- **RISC-V 64 JIT Translation (`rv`):** Executes unmodified Debian `riscv64` ELF packages via a fast RISC-V user-mode JIT translator that translates hot execution regions into native WebAssembly modules and caches them across visits (`jitcache.bin`).
-- **Native WebAssembly Desktop Shell:** KDE Plasma 6 (`plasmashell`), Qt 6.8, and KDE Frameworks 6 run directly as native WebAssembly binaries with zero emulation latency for the window shell.
-- **Wayland Window Compositor (`wlserver`):** Full JavaScript-based Wayland compositor that drives window surfaces, pointer events, XKB keyboard layout translation, and clipboard synchronization to a WebGL2 canvas.
-- **Persistent Storage Subsystem:** Ext4 filesystem images divided into 1 MiB chunked blocks, fetched on-demand and persisted inside the browser's Origin Private File System (OPFS). User home directory (`/root`) survives page reloads and browser restarts.
+All six distributions launch directly into their KDE Plasma desktop from the distribution selector (no intermediate desktop-selector step), each with its own branded wallpaper, KDE accent identity, package manager, and persisted `/root` home disk in OPFS:
 
----
+| Distribution | Profile ID | Release | Package Manager | Desktop Stack | Graphics Acceleration |
+|---|---|---|---|---|---|
+| **Debian Linux** | `debian-firefox` | Debian 13 (Trixie) | `apt` | KDE Plasma 6.3 / Qt 6.8 | `wlserver` WebGL2 + `virpipe` wrapper (`systemsettings`) |
+| **Ubuntu Linux** | `ubuntu-kde-epiphany` | Ubuntu 24.04.5 LTS | `apt` | KDE Plasma 5.27 / Qt 5.15.13 | `GALLIUM_DRIVER=virpipe` + `vrend-webgl2` (full Qt 5 QSG) |
+| **Arch Linux** | `arch-kde` | Rolling (`2026-08-27 + pacman -Syu`) | `pacman` | KDE Plasma 6.8.3 / Qt 6.12 | `wlserver` WebGL2 + `Mesa virgl` (`systemsettings` QRhi OpenGL) |
+| **openSUSE Tumbleweed** | `opensuse-tumbleweed-kde` | Snapshot `20261106` | `zypper` | KDE Plasma 6.8.2 / Qt 6.12 | `wlserver` WebGL2 + `virpipe` wrapper (`systemsettings`) |
+| **Fedora Linux** | `fedora-kde` | Fedora 45 (`20261022.0`) | `dnf` | KDE Plasma 6 / Qt 6.11+ | `wlserver` WebGL2 + `Mesa virgl` (`systemsettings` QRhi OpenGL) |
+| **Alpine Linux** | `alpine-kde` | Alpine 3.24.4 (`musl`) | `apk` | KDE Plasma 6.6.6 / Qt 6.11.1 | `wlserver` WebGL2 (`konsole` & `dolphin` over `wl_shm`) |
 
-## 2. Linux Distribution Catalogue
-
-| Distribution | Architecture | Default Desktop | Validation Status | Notes |
-|---|---|---|---|---|
-| **Debian (Trixie)** | `riscv64` | KDE Plasma 6 | **Validated (Active)** | Full pre-built package set, native Plasma 6 desktop, IceWM, and terminal tools. |
-| **Ubuntu (24.04 LTS)** | `riscv64` | IceWM | **Experimental Port** | Active investigation into minimal rootfs NOMMU compatibility. |
-| **Fedora 41** | `riscv64` | IceWM | **Experimental Port** | RPM package manager and glibc NOMMU testing in progress. |
-| **Arch Linux** | `riscv64` | IceWM | **Experimental Port** | Rolling release port and pacman hook testing. |
-| **WebLinux Security Lab** | `riscv64` | IceWM | **Experimental Port** | Unofficial custom security-lab evaluation image based on verified Debian baseline. |
+> **Core KDE Applications:** Konsole, Dolphin, Kate, and System Settings are supported across the KDE profiles; standalone graphical browsers inside the guest were removed in favor of host-side networking and lightweight desktop workflows.
 
 ---
 
-## 3. Desktop Environments
+## 2. Architecture & Performance Highlights
 
-1. **KDE Plasma 6 (Primary Complete Desktop):**
-   Full desktop environment with Kickoff launcher, Dolphin file manager, Konsole terminal, Kate text editor, and System Settings.
-2. **IceWM (Lightweight Desktop):**
-   Fast, minimal resource footprint X11/Wayland desktop environment for lower-spec hardware or rapid boot.
-3. **XFCE & GNOME:**
-   Future roadmap targets undergoing compatibility evaluation.
+- **64-bit NOMMU Linux Kernel (`wasm64_nommu`):** Linux 6.6.0 kernel compiled to 64-bit WebAssembly (based on `linux-wasm`) with multi-worker SMP task scheduling (`maxcpus=4`, `mem=2048M` default) over a single `SharedArrayBuffer` using `Atomics.wait`/`Atomics.notify`.
+- **RISC-V 64 Dynamic Translator (`/bin/rv`) + Persistent OPFS JIT Cache:** Executes unmodified `riscv64` ELF binaries via `/bin/rv` (590,014 bytes), translating hot regions into WebAssembly modules and persisting translated code in OPFS (`jitcache.js` + `rv.sha256`) across visits.
+- **RVGPU / VirGL Graphics Pipeline (`gpuserver` + `gpu-exec.js` + `vrend-webgl2`):**
+  - Guest Mesa `virpipe` communicates over `$XDG_RUNTIME_DIR/rvgpu-0` with `gpuserver`, which streams VirGL commands over a 4 MiB shared-memory ring to `gpu-exec.js` running `vrend.wasm` on a WebGL2 `OffscreenCanvas` worker (`powerPreference: "high-performance"`).
+  - Optimized with heartbeat refreshes inside `Executor.turn()`'s ring-drain loop, idle fence gating, shadowed GL framebuffer/scissor state in `blitToCanvas()`, adaptive `watchTable()` polling, and `texSubImage2D` texture reuse.
+- **Wayland Window Compositor (`wlserver` + `display.js`):** Bridges guest Wayland surfaces (`wl_shm` and GPU textures) to a WebGL2 canvas with cached `DataView`/`Int32Array` views, zero-allocation empty-slot fast skipping, cached DOM layout bounds, and a `ResizeObserver`-fitted viewport so the KDE taskbar stays visible in both windowed and fullscreen modes.
+- **macOS-Styled Desktop Control Bar (`Desktop.tsx`):** Frosted translucent glass menu bar (`bg-[#1c1c1e]/80 backdrop-blur-xl`) with macOS traffic-light dots, distribution SVG logo & short name, live `Uptime` badge, collapsible `Shell` TTY console drawer, `Fullscreen` toggle, and `Power Off` (with OPFS sync).
+- **Persistent Chunked Ext4 Storage (`OpfsManager` + `disk-worker.js`):** 1 MiB chunked ext4 root and home (`/root`) images fetched on demand, cached in OPFS with reusable I/O scratch buffers and host-RAM-aware mirror limits, and exportable/restorable via `.wlbk` v2.0 backups.
+- **Guest Network Relay (`scripts/guest-net-relay.js`):** Local WebSocket relay (`ws://127.0.0.1:8081`) providing guest IP/DNS networking (`10.0.5.2` / `1.1.1.1`) with RFC1918 private-network blocking.
 
 ---
 
-## 4. Repository Layout
+## 3. Repository Layout
 
-```
+```text
 weblinux-local/
-│
 ├── apps/
-│   └── web/                     # React + Vite + TypeScript frontend
+│   └── web/                          # React 19 + Vite 6 + TypeScript + Tailwind CSS v4 frontend
 │       ├── src/
-│       │   ├── pages/           # Landing, Compatibility, Distros, Desktop, Storage, Docs
-│       │   ├── components/      # Navbar, Footer, TerminalDrawer, Controls
-│       │   ├── runtime/         # Frontend runtime types and integration hooks
-│       │   └── styles/          # Dark premium styling & Tailwind CSS
+│       │   ├── pages/                # Landing, Compatibility, BootScreen, Desktop, StorageManagement, BackupRestore, Documentation
+│       │   ├── components/           # Navbar, Footer
+│       │   └── styles/               # Tailwind & theme styles
 │       └── public/
-│           ├── manifests/       # Distribution metadata specifications
-│           └── runtime/         # Compiled kernel (wasm), initrd, and runtime adapters
-│
+│           ├── branding/             # Distro SVG logos (Debian red swirl, Ubuntu, Arch, openSUSE, Fedora, Alpine)
+│           ├── manifests/            # Six distribution JSON manifests
+│           ├── vrend/                # vrend.js & vrend.wasm VirGL-to-WebGL2 executor
+│           ├── display.js            # WebGL2 Wayland compositor & panel/chrome renderer
+│           ├── gpu-exec.js           # VrendExecutor & GPU worker bridge
+│           ├── linux.js              # Wasm64 kernel/worker orchestrator
+│           ├── linux-worker.js       # Per-task Web Worker & /bin/rv JIT loader
+│           ├── disk-worker.js        # OPFS chunked block device worker
+│           ├── jitcache.js           # Persistent OPFS JIT translation cache
+│           └── rv.sha256             # SHA-256 digest of /bin/rv for JIT cache validation
 ├── runtime/
-│   ├── adapters/                # WasmLinuxAdapter (IRuntimeAdapter implementation)
-│   ├── boot/                    # Kernel boot parameters and hardware pre-flight
-│   ├── filesystem/              # OpfsManager (OPFS block device & disaster recovery)
-│   └── display/                 # WebGL2 surface presentation & Wayland canvas bridge
-│
-├── distributions/
-│   ├── debian/                  # Debian riscv64 rootfs and build definitions
-│   ├── ubuntu/                  # Ubuntu port tracking
-│   ├── fedora/                  # Fedora port tracking
-│   ├── arch/                    # Arch port tracking
-│   └── kali-lab/                # Security lab package manifest
-│
-├── image-builder/
-│   ├── manifests/               # Distribution manifests schema
-│   ├── scripts/                 # Chunking and image creation scripts
-│   └── validation/              # Automated integrity verification
-│
-├── infrastructure/
-│   ├── cdn/                     # Chunk distribution and caching policy
-│   ├── hosting/                 # Static web server configuration (COOP/COEP headers)
-│   └── networking/              # Restricted WebSocket relay & abuse prevention
-│
-├── tests/                       # Automated manifest and boot pre-flight tests
-│
-├── docs/
-│   ├── ARCHITECTURE.md          # Comprehensive architecture decision record
-│   └── LICENSING.md             # Complete GPL-2.0 compliance and legal audit
-│
+│   ├── adapters/                     # WasmLinuxAdapter.ts (boot, OPFS, session provisioning, VirGL wrappers)
+│   ├── filesystem/                   # OpfsManager.ts (OPFS block storage & .wlbk backup/restore)
+│   └── profiles/                     # desktopProfiles.ts (KDE desktop profile definitions)
+├── scripts/                          # Guest network relay + rootfs/image build & packaging scripts
+├── docs/                             # Architecture, licensing, and phase execution reports
+├── infrastructure/                   # COOP/COEP hosting & relay configs
+├── tests/                            # Playwright & Node acceptance, integrity, and qualification suites
 └── README.md
 ```
 
 ---
 
-## 5. Getting Started
+## 4. Getting Started
 
 ### Prerequisites
 
-- Node.js 18+ (tested on Node v24)
-- Recent desktop browser: Google Chrome, Microsoft Edge, or Brave Browser (for SharedArrayBuffer & OPFS support)
+- **Node.js 18+** (tested on Node v24)
+- **Desktop Browser:** **Microsoft Edge** or **Google Chrome** (with `SharedArrayBuffer`, `Cross-Origin Isolation`, `WebGL2`, and `OPFS` enabled)
+- *(Optional, Windows hybrid-graphics laptops)* Assign `msedge.exe` / `chrome.exe` to **High performance** in **Windows Settings → System → Display → Graphics** so WebGL2 uses your discrete GPU (e.g., NVIDIA RTX) rather than integrated graphics.
 
-### Development Setup
+### Local Development Setup
 
-1. **Install dependencies:**
+1. **Install frontend dependencies:**
    ```bash
+   cd apps/web
    npm install
    ```
 
-2. **Start the local development server with COOP/COEP isolation:**
+2. **Start the Guest Network Relay** (from repository root, in a dedicated terminal):
    ```bash
+   node scripts/guest-net-relay.js
+   ```
+
+3. **Start the Vite development server** (with required COOP/COEP headers):
+   ```bash
+   cd apps/web
    npm run dev
    ```
 
-3. **Open in browser:**
-   Navigate to `http://localhost:3000`
+4. **Open in browser:**
+   Navigate to `http://localhost:3000/`, click any of the six Linux cards, and click **Launch** to boot directly into KDE Plasma.
 
-### Automated Tests
+### Build & Typecheck
 
-Run the automated test suites:
 ```bash
-# Manifest validation, preflight binary checks, and cryptographic integrity
-npm test
-
-# Phase 3.1 Comprehensive Multi-Session Acceptance Suite:
-# (Cryptographic validation, OPFS persistence across reboots, real virtual disk backup/wipe/restore, KDE desktop)
-node tests/test-phase3-1-acceptance.js
+cd apps/web
+npx tsc --noEmit
+npm run build
 ```
 
 ---
 
-## 6. Phase 3.1 Reliability, Storage Integrity & Hardening Verification
+## 5. Testing & Qualification
 
-Debian GNU/Linux 13 (Trixie) RISC-V 64 has achieved full **VALIDATED** certification across all Phase 3.1 reliability criteria:
+Run automated integrity and E2E suites from the repository root:
 
-- **Cryptographic Asset Integrity:** Verified genuine SHA-256 digests and byte counts for kernel and initrd, with automatic rejection of corrupted buffers.
-- **OPFS Disk Persistence:** Exact cryptographic token (`WEBLINUX_PHASE31_TOKEN_*`) verified across four completely separate browser processes.
-- **Production Virtual Disk Backup & Restore:** Full `.wlbk` v2.0 backup export with gzip compression (compressing ~36 MiB sparse ext4 home disk to ~115 KiB), cryptographic pre-validation, clean wipe confirmation, and bit-exact data restoration.
-- **Desktop Environments:** Native WebAssembly KDE Plasma 6 Wayland desktop session validated with screenshot evidence (`tests/screenshots/kde-plasma-desktop.png`).
-- **Distribution Status Safety:** Launch gate in `App.tsx` prevents booting unvalidated or experimental images.
-- **Comprehensive Reports:**
-  - [Phase 3.1 Execution Report](docs/PHASE3-1-EXECUTION-REPORT.md)
-  - [Machine-Readable Report](tests/phase3-1-acceptance-report.json)
-  - [Phase 2 & 3 Report](docs/PHASE2-3-EXECUTION-REPORT.md)
+```bash
+# Manifest validation, preflight binary checks, and cryptographic integrity
+node tests/manifest-validation.test.js
+node tests/boot-preflight.test.js
+node tests/cryptographic-integrity.test.js
+
+# Phase 16 branding & 6-distro qualification
+node tests/test-phase16-branding.js
+node tests/test-phase16-1-qualification.js
+```
 
 ---
 
-## 7. Licensing & Attribution
+## 6. Licensing & Attribution
 
-- **rvwasm Foundation:** GPL-2.0-or-later. Copyright (c) 2026 Swap (`https://plasmaontheweb.com`).
-- **linux-wasm:** GPL-2.0-only. Copyright (c) Joel Severin (`https://github.com/joelseverin/linux-wasm`).
-- **Linux Kernel:** GPL-2.0-only. Copyright Linus Torvalds and contributors.
+- **rvwasm Foundation:** GPL-2.0-or-later.
+- **linux-wasm:** GPL-2.0-only (based on Joel Severin's `linux-wasm`).
+- **Linux Kernel:** GPL-2.0-only.
 - **Berkeley SoftFloat 3:** BSD-3-Clause.
 - **Musl Libc & Mesa:** MIT.
 - **KDE Plasma & Qt:** LGPL-2.1/3.0 & GPL-2.0/3.0.
-- Complete licensing compliance obligations, source distribution notices, and trademark separation terms are detailed in [docs/LICENSING.md](docs/LICENSING.md).
+- Full licensing and trademark separation details are documented in [docs/LICENSING.md](docs/LICENSING.md).

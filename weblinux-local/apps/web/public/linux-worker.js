@@ -681,6 +681,7 @@
       const program_key = share_programs ? "program:" + dl_key(Number(bin_start), program_size) : null;
       const meta_cache = (self.__rv_program_meta_cache ||= new Map());
       const meta = program_key ? meta_cache.get(program_key) : null;
+      let cached_user_bytes = null;
       if (meta) {
         old_signal_read = meta.old_signal_read;
         user_executable_may_cache = meta.may_cache;
@@ -701,12 +702,18 @@
             break;
           }
         }
-        const hashBytes = new Uint8Array(memory.buffer).slice(bin_start, bin_end);
-        user_executable_may_cache = jit_cache && jit_cache_program ?
-          crypto.subtle.digest("SHA-256", hashBytes).then((digest) =>
+        if (jit_cache && jit_cache_program) {
+          cached_user_bytes = new Uint8Array(memory.buffer).slice(bin_start, bin_end);
+          user_executable_may_cache = crypto.subtle.digest("SHA-256", cached_user_bytes).then((digest) =>
             Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("") == jit_cache_program,
-            () => false) : null;
+            () => false);
+        } else {
+          user_executable_may_cache = null;
+        }
         if (program_key) {
+          if (meta_cache.size >= 64) {
+            meta_cache.delete(meta_cache.keys().next().value);
+          }
           meta_cache.set(program_key, { old_signal_read, may_cache: user_executable_may_cache });
         }
       }
@@ -716,7 +723,7 @@
         user_executable = Promise.resolve(program_have);
         port.postMessage({ method: "dl_load", key: program_key, how: "shared", size: program_size, runner: runner_name, us: 0 });
       } else {
-        const user_bytes = new Uint8Array(memory.buffer).slice(bin_start, bin_end);
+        const user_bytes = cached_user_bytes || new Uint8Array(memory.buffer).slice(bin_start, bin_end);
         user_executable = firefox_compile_retry_async(() => jit_program_compile(user_bytes));
         if (program_key) {
           user_executable.then((module) => {
@@ -963,12 +970,13 @@
 
     // Host callbacks used by the network interface (drivers/net/wasm_net.c).
 
-    /// Send one Ethernet frame: the main thread has the connection.
+    /// Send one Ethernet frame: transfer the sliced buffer instead of structured-cloning it again.
     wasm_driver_net_tx: (frame, count) => {
+      const frameBytes = new Uint8Array(memory.buffer).slice(frame, frame + count);
       port.postMessage({
         method: "net_tx",
-        frame: new Uint8Array(memory.buffer).slice(frame, frame + count),
-      });
+        frame: frameBytes,
+      }, [frameBytes.buffer]);
       return count;
     },
 
@@ -994,16 +1002,27 @@
 
     // Host callbacks used by the Wasm-default console driver.
 
-    wasm_driver_hvc_put: (buffer, count) => {
-      const memory_u8 = new Uint8Array(memory.buffer);
+    wasm_driver_hvc_put: (() => {
+      const hvcScratch = new Uint8Array(4096);
+      return (buffer, count) => {
+        const memory_u8 = new Uint8Array(memory.buffer);
+        let msg;
+        if (count <= hvcScratch.byteLength) {
+          const view = hvcScratch.subarray(0, count);
+          view.set(memory_u8.subarray(buffer, buffer + count));
+          msg = text_decoder.decode(view);
+        } else {
+          msg = text_decoder.decode(memory_u8.slice(buffer, buffer + count));
+        }
 
-      port.postMessage({
-        method: "console_write",
-        message: text_decoder.decode(memory_u8.slice(buffer, buffer + count)),
-      });
+        port.postMessage({
+          method: "console_write",
+          message: msg,
+        });
 
-      return count;
-    },
+        return count;
+      };
+    })(),
 
     wasm_driver_hvc_get: (buffer, count) => {
       // Straight from the ring (17): the main thread is not asked, and this CPU does not wait for it.

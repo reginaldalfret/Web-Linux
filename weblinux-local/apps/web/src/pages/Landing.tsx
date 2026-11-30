@@ -1,19 +1,9 @@
 import React from 'react';
-import {
-  Play,
-  Rocket,
-  Zap,
-  Layers,
-  Shield,
-  Cloud,
-  Home,
-  LayoutGrid,
-  BookOpen,
-  Info,
-} from 'lucide-react';
+import { Play, Rocket, Zap, Layers, Shield, Cloud } from 'lucide-react';
 import { DistributionManifest } from '../../../../runtime/types';
 import { getDistroBranding } from '../utils/distroBranding';
 import { AuroraBackdrop } from '../components/AuroraBackdrop';
+import { MacTitlebar } from '../components/MacTitlebar';
 
 interface LandingProps {
   onNavigate: (page: string) => void;
@@ -52,76 +42,7 @@ export const Landing: React.FC<LandingProps> = ({
 
       {/* Full-Screen macOS Glass Window */}
       <div className="relative w-full h-full flex-1 min-h-0 bg-[#0c0f24]/20 flex flex-col justify-between overflow-hidden">
-        {/* macOS Window Titlebar */}
-        <div className="px-4 sm:px-5 py-2.5 border-b border-white/[0.12] bg-white/[0.04] flex items-center justify-between gap-3 shrink-0">
-          {/* Left: Traffic Lights + Brand */}
-          <div className="flex items-center gap-3.5">
-            <div className="flex items-center gap-2" aria-hidden="true">
-              <span className="w-3 h-3 rounded-full bg-[#ff5f57] ring-1 ring-black/25" />
-              <span className="w-3 h-3 rounded-full bg-[#febc2e] ring-1 ring-black/25" />
-              <span className="w-3 h-3 rounded-full bg-[#28c840] ring-1 ring-black/25" />
-            </div>
-            <div className="h-4 w-px bg-white/15 hidden sm:block" />
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 shrink-0">
-                <img src="/logo.png" alt="Web Linux" className="w-full h-full object-contain" />
-              </div>
-              <span className="font-semibold text-base tracking-tight font-sans whitespace-nowrap">
-                <span className="text-white">Web </span>
-                <span className="bg-gradient-to-r from-[#22d3ee] via-[#a855f7] to-[#ec4899] bg-clip-text text-transparent">
-                  Linux
-                </span>
-              </span>
-            </div>
-          </div>
-
-          {/* Center: Navigation Pills */}
-          <nav className="hidden md:flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => onNavigate('landing')}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-white bg-[#0ea5e9]/20 border border-[#38bdf8]/60 shadow-[0_0_16px_rgba(56,189,248,0.35)] cursor-pointer"
-            >
-              <Home className="w-3.5 h-3.5 text-[#38bdf8]" />
-              <span>Home</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('distributions')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              <LayoutGrid className="w-3.5 h-3.5 text-slate-300" />
-              <span>Distributions</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('compatibility')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              <Layers className="w-3.5 h-3.5 text-slate-300" />
-              <span>Features</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('docs')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-slate-300" />
-              <span>Docs</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('storage')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              <Info className="w-3.5 h-3.5 text-slate-300" />
-              <span>About</span>
-            </button>
-          </nav>
-
-          {/* Right spacer for balanced layout */}
-          <div className="hidden md:block w-36" />
-        </div>
+        <MacTitlebar activePage="landing" onNavigate={onNavigate} />
 
         {/* Main Content Area */}
         <div className="flex-1 min-h-0 flex flex-col justify-evenly px-5 sm:px-10 py-4 sm:py-5">
@@ -154,14 +75,11 @@ export const Landing: React.FC<LandingProps> = ({
               </h1>
 
               <p className="text-lg sm:text-2xl font-semibold text-white tracking-tight mb-2">
-                Your Linux. Your Browser.{' '}
-                <span className="bg-gradient-to-r from-[#38bdf8] via-[#c084fc] to-[#f472b6] bg-clip-text text-transparent">
-                  No Installation.
-                </span>
+                A full Linux desktop in your browser.
               </p>
 
               <p className="text-xs sm:text-sm text-slate-200/85 max-w-md mx-auto md:mx-0 leading-relaxed">
-                Choose a distribution and launch a fully functional Linux environment instantly, right in your browser.
+                No installation. No setup. Just launch and use.
               </p>
             </div>
           </div>

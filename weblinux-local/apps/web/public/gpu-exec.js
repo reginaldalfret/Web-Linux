@@ -887,10 +887,15 @@
                                     addr: v(12) + v(13) * 0x100000000 });
           break;
         }
-        case OP_RES_UNREF:
-          M._rvg_res_unref(ctx, w32[p]);
-          this.resources.delete(w32[p]);
+        case OP_RES_UNREF: {
+          const unrefRes = w32[p];
+          M._rvg_res_unref(ctx, unrefRes);
+          this.resources.delete(unrefRes);
+          if (inWorker) {
+            self.postMessage({ type: "unref", res: unrefRes });
+          }
           break;
+        }
         case OP_RES_ATTACH:
           // (another connection's resource imported by this context: a dmabuf between processes, or libva's
           // video surfaces in a player's GL)
@@ -1634,6 +1639,15 @@
                             + "), " + w[3] + " run; words " + Array.from(w).join(","));
               }
             }, 1000);
+            return;
+          }
+          if (m.type === "unref") {
+            const oldTex = imported.get(m.res);
+            if (oldTex && oldTex.texture) {
+              gl.deleteTexture(oldTex.texture);
+            }
+            imported.delete(m.res);
+            grabbing.delete(m.res);
             return;
           }
           if (m.type !== "present") {

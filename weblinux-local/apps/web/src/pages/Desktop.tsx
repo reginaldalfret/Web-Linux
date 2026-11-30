@@ -84,14 +84,25 @@ export const Desktop: React.FC<DesktopProps> = ({
         if (sc) (sc as HTMLElement).focus({ preventScroll: true });
       }, 60);
 
+      const onFullscreenChange = () => {
+        setIsFullscreen(Boolean(document.fullscreenElement));
+      };
+      document.addEventListener('fullscreenchange', onFullscreenChange);
+
       return () => {
         clearTimeout(timer);
         ro.disconnect();
+        document.removeEventListener('fullscreenchange', onFullscreenChange);
         const rvHost = document.getElementById('rv-host');
         if (stage && rvHost) {
           stage.style.position = 'fixed';
           stage.style.left = '-9999px';
           stage.style.top = '-9999px';
+          stage.style.width = '';
+          stage.style.height = '';
+          stage.style.flex = '';
+          stage.style.minHeight = '';
+          stage.style.display = '';
           stage.style.opacity = '0';
           stage.style.pointerEvents = 'none';
           rvHost.appendChild(stage);
@@ -120,16 +131,16 @@ export const Desktop: React.FC<DesktopProps> = ({
 
     const cmd = terminalInput.trim();
     setTerminalInput('');
-    setCommandHistory(prev => [...prev, `$ ${cmd}`]);
+    setCommandHistory(prev => [...prev.slice(-49), `$ ${cmd}`]);
 
     try {
       const res = await adapter.runCommand(cmd, 15000);
       if (res.stdout) {
         const outText = res.stdout;
-        setCommandHistory(prev => [...prev, outText]);
+        setCommandHistory(prev => [...prev.slice(-49), outText]);
       }
       if (res.exitCode !== 0 && res.exitCode !== null) {
-        setCommandHistory(prev => [...prev, `[exit code: ${res.exitCode}]`]);
+        setCommandHistory(prev => [...prev.slice(-49), `[exit code: ${res.exitCode}]`]);
       }
     } catch (err: any) {
       // Fallback to raw tty input if marker polling times out

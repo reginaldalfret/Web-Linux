@@ -429,14 +429,23 @@
         say("display: WebGL does not take views over the shared memory (" + error.message + "): pixels are copied");
       }
     }
-    // Copied: the rectangle's rows, one after the other.
+    // Copied: the rectangle's rows, one after the other without per-row subarray allocations.
     const need = w * h * 4;
     if (!scratch || scratch.length < need) {
       scratch = new Uint8Array(Math.max(need, 1 << 20));
     }
     const src = new Uint8Array(buffer, address, bytes);
-    for (let row = 0; row < h; row++) {
-      scratch.set(src.subarray((y + row) * stride + x * 4, (y + row) * stride + (x + w) * 4), row * w * 4);
+    const rowBytes = w * 4;
+    if (x === 0 && rowBytes === stride) {
+      scratch.set(src.subarray(y * stride, y * stride + need));
+    } else {
+      let srcOff = y * stride + x * 4;
+      let dstOff = 0;
+      for (let row = 0; row < h; row++) {
+        scratch.set(src.subarray(srcOff, srcOff + rowBytes), dstOff);
+        srcOff += stride;
+        dstOff += rowBytes;
+      }
     }
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
     gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
@@ -630,9 +639,41 @@
     cursorSerial = -1;
     guestSerial = -1;
     for (const s of surfaces.values()) {
-      gl.deleteTexture(s.texture);
+      if (s && s.texture) {
+        gl.deleteTexture(s.texture);
+      }
     }
     surfaces.clear();
+    if (typeof fx !== "undefined" && fx) {
+      if (fx.ghosts) {
+        for (const g of fx.ghosts) {
+          if (g && g.texture) gl.deleteTexture(g.texture);
+        }
+        fx.ghosts.length = 0;
+      }
+      if (fx.closing) {
+        for (const el of fx.closing.values()) {
+          if (el && el.remove) el.remove();
+        }
+        fx.closing.clear();
+      }
+      if (fx.prev) fx.prev.clear();
+      if (fx.anims) fx.anims.clear();
+      if (fx.cur) fx.cur.clear();
+    }
+    if (typeof consoleSurface !== "undefined" && consoleSurface && consoleSurface.texture) {
+      gl.deleteTexture(consoleSurface.texture);
+      consoleSurface.texture = null;
+    }
+    if (typeof wallpaperTexture !== "undefined" && wallpaperTexture && wallpaperTexture.texture) {
+      gl.deleteTexture(wallpaperTexture.texture);
+      wallpaperTexture.texture = null;
+    }
+    scratch = null;
+    cachedMemBuf = null;
+    cachedView = null;
+    cachedW32 = null;
+    tableNow = null;
     if (canvas) {
       canvas.style.display = "none";
     }
