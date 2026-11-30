@@ -445,6 +445,7 @@
         waiting.set(id, { resolve, reject });
         saver.postMessage(Object.assign({ id }, message), transfer || []);
       });
+      let storageChannel = null;
       const stop = async (why, remove) => {
         if (ended) {
           return;
@@ -462,7 +463,6 @@
         } catch (error) {
           // (Gone, or cannot be: nothing more to do.)
         }
-        let storageChannel = null;
         if (saver) {
           saver.terminate();
           saver = null;
