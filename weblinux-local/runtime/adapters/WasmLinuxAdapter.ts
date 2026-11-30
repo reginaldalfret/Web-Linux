@@ -529,10 +529,10 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
           if (isDebianFirefox) {
             this.log(`[Desktop Launcher] Launching Debian 13 KDE Plasma 6 with VirGL acceleration...`);
-            await this.runCommand(`sh -c 'RVGPU=1 debian /usr/local/bin/desktop wayland plasma-native >/root/debian-desktop.log 2>&1 &'`, 5000);
+            await this.runCommand(`sh -c 'RVGPU=1 debian /usr/local/bin/desktop wayland plasma-native >/root/debian-desktop.log 2>&1 &'`, 10000);
           } else if (options.desktop === 'alpine-kde') {
             this.log(`[Desktop Launcher] Executing verified Alpine 3.24.4 KDE Plasma 6 session script: /usr/local/bin/alpine-kde-session`);
-            const launchRes = await this.runCommand(`alpine-kde /usr/local/bin/alpine-kde-session`, 25000);
+            const launchRes = await this.runCommand(`alpine-kde /usr/local/bin/alpine-kde-session`, 45000);
             if (launchRes.exitCode !== 0) {
               const errSummary = (launchRes.stderr || launchRes.stdout || 'Alpine KDE launcher returned non-zero exit code').trim();
               this.log(`[Desktop Launcher Error] ${errSummary}`);
@@ -544,7 +544,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
             }
           } else if (options.desktop === 'fedora-kde') {
             this.log(`[Desktop Launcher] Executing verified Fedora 45 KDE Plasma 6 session script: /usr/local/bin/fedora-kde-session`);
-            const launchRes = await this.runCommand(`fedora-kde /usr/local/bin/fedora-kde-session`, 25000);
+            const launchRes = await this.runCommand(`fedora-kde /usr/local/bin/fedora-kde-session`, 45000);
             if (launchRes.exitCode !== 0) {
               const errSummary = (launchRes.stderr || launchRes.stdout || 'Fedora KDE launcher returned non-zero exit code').trim();
               this.log(`[Desktop Launcher Error] ${errSummary}`);
@@ -556,7 +556,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
             }
           } else if (options.desktop === 'opensuse-tumbleweed-kde') {
             this.log(`[Desktop Launcher] Executing verified openSUSE Tumbleweed KDE Plasma 6 session script: /usr/local/bin/opensuse-kde-session`);
-            const launchRes = await this.runCommand(`opensuse-kde /usr/local/bin/opensuse-kde-session`, 25000);
+            const launchRes = await this.runCommand(`opensuse-kde /usr/local/bin/opensuse-kde-session`, 45000);
             if (launchRes.exitCode !== 0) {
               const errSummary = (launchRes.stderr || launchRes.stdout || 'openSUSE KDE launcher returned non-zero exit code').trim();
               this.log(`[Desktop Launcher Error] ${errSummary}`);
@@ -568,7 +568,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
             }
           } else if (options.desktop === 'arch-kde') {
             this.log(`[Desktop Launcher] Executing verified Arch KDE Plasma 6 session script: /usr/local/bin/arch-kde-session`);
-            const launchRes = await this.runCommand(`arch-kde /usr/local/bin/arch-kde-session`, 25000);
+            const launchRes = await this.runCommand(`arch-kde /usr/local/bin/arch-kde-session`, 45000);
             if (launchRes.exitCode !== 0) {
               const errSummary = (launchRes.stderr || launchRes.stdout || 'Arch KDE launcher returned non-zero exit code').trim();
               this.log(`[Desktop Launcher Error] ${errSummary}`);
