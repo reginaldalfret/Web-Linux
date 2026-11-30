@@ -233,12 +233,18 @@ export const App: React.FC = () => {
     notes: 'Primary validated tier.',
   };
 
-  const isViewportLocked = currentPage === 'landing' || currentPage === 'boot' || currentPage === 'desktop';
+  const isViewportLocked =
+    currentPage === 'landing' ||
+    currentPage === 'compatibility' ||
+    currentPage === 'docs' ||
+    currentPage === 'storage' ||
+    currentPage === 'boot' ||
+    currentPage === 'desktop';
 
   return (
     <div className={`flex flex-col bg-[#090a0f] text-slate-100 ${isViewportLocked ? 'h-screen w-screen overflow-hidden' : 'min-h-screen'}`}>
-      {/* Navbar: hidden on landing (integrated macOS window bar) and active full desktop session */}
-      {currentPage !== 'desktop' && currentPage !== 'landing' && (
+      {/* Navbar: hidden on landing, features, docs, about, and active full desktop session */}
+      {currentPage !== 'desktop' && currentPage !== 'landing' && currentPage !== 'compatibility' && currentPage !== 'docs' && currentPage !== 'storage' && (
         <Navbar
           onNavigate={(page) => setCurrentPage(page)}
           overlay={currentPage === 'boot'}
@@ -260,7 +266,11 @@ export const App: React.FC = () => {
           />
         )}
 
-        {currentPage === 'compatibility' && <Compatibility />}
+        {currentPage === 'compatibility' && (
+          <Compatibility
+            onNavigate={(page) => setCurrentPage(page)}
+          />
+        )}
 
         {currentPage === 'distributions' && (
           <DistributionSelector
@@ -307,11 +317,15 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {currentPage === 'storage' && <StorageManagement />}
+        {currentPage === 'storage' && (
+          <StorageManagement onNavigate={(page) => setCurrentPage(page)} />
+        )}
 
         {currentPage === 'backup' && <BackupRestore />}
 
-        {currentPage === 'docs' && <Documentation />}
+        {currentPage === 'docs' && (
+          <Documentation onNavigate={(page) => setCurrentPage(page)} />
+        )}
       </main>
 
       {/* Footer: hidden on single-page landing, boot, and desktop views */}
