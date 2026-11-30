@@ -51,7 +51,7 @@ export const Landing: React.FC<LandingProps> = ({
       <AuroraBackdrop />
 
       {/* Full-Screen macOS Glass Window */}
-      <div className="relative z-10 w-full h-full flex-1 min-h-0 bg-[#0c0f24]/20 flex flex-col justify-between overflow-hidden">
+      <div className="relative w-full h-full flex-1 min-h-0 bg-[#0c0f24]/20 flex flex-col justify-between overflow-hidden">
         {/* macOS Window Titlebar */}
         <div className="px-4 sm:px-5 py-2.5 border-b border-white/[0.12] bg-white/[0.04] flex items-center justify-between gap-3 shrink-0">
           {/* Left: Traffic Lights + Brand */}
@@ -64,7 +64,7 @@ export const Landing: React.FC<LandingProps> = ({
             <div className="h-4 w-px bg-white/15 hidden sm:block" />
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 shrink-0">
-                <img src="/logo.jpg" alt="Web Linux" className="w-full h-full object-contain mix-blend-lighten" />
+                <img src="/logo.png" alt="Web Linux" className="w-full h-full object-contain" />
               </div>
               <span className="font-semibold text-base tracking-tight font-sans whitespace-nowrap">
                 <span className="text-white">Web </span>
@@ -132,9 +132,9 @@ export const Landing: React.FC<LandingProps> = ({
               <div className="absolute -inset-2 rounded-[2.5rem] bg-gradient-to-tr from-[#06b6d4]/40 via-[#6366f1]/25 to-[#ec4899]/40 blur-2xl pointer-events-none" />
               <div className="relative w-40 h-40 sm:w-48 sm:h-48">
                 <img
-                  src="/logo.jpg"
+                  src="/logo.png"
                   alt="Web Linux"
-                  className="w-full h-full object-contain mix-blend-lighten drop-shadow-[0_0_28px_rgba(56,189,248,0.45)]"
+                  className="w-full h-full object-contain drop-shadow-[0_0_28px_rgba(56,189,248,0.4)]"
                 />
               </div>
             </div>
