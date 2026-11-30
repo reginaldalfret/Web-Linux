@@ -312,8 +312,8 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
       const guestCpus = Math.min(4, Math.max(3, pool));
       let bootCmdline = `maxcpus=${guestCpus} root=/dev/ram0 rootfstype=ramfs init=/init console=hvc console=ttyS0 epoch=${epoch} rvtab=${this.tabId} term=120x30 wasm_pool=${pool} mem=${memoryMB}M wasm_cache_max=256 distro=${options.manifest.id}`;
 
-      // Autostart setting: Debian launches via patched desktop wrapper after shellReady; other KDE distros launch via session script
-      if (options.autostartDesktop && isKde && options.manifest.id !== 'debian-firefox') {
+      // Autostart setting: KDE Plasma autostarts directly; GNOME and XFCE launch via profile session command
+      if (options.autostartDesktop && isKde) {
         bootCmdline += ` autostart=1`;
       } else {
         bootCmdline += ` autostart=0`;
@@ -512,8 +512,8 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         this.cachedKernelBuffer = null;
         this.cachedInitrdBuffer = null;
 
-        // Multi-Desktop Session Launch (Debian GNOME/XFCE/KDE, Ubuntu GNOME 46, Ubuntu KDE Plasma 5.27, Arch KDE 6, openSUSE Tumbleweed KDE 6, Fedora 45 KDE 6, Alpine KDE 6)
-        if ((options.desktop === 'gnome' || options.desktop === 'xfce' || options.desktop === 'ubuntu-gnome' || options.desktop === 'ubuntu-kde' || options.desktop === 'arch-kde' || options.desktop === 'opensuse-tumbleweed-kde' || options.desktop === 'fedora-kde' || options.desktop === 'alpine-kde' || isDebianFirefox) && options.autostartDesktop) {
+        // Multi-Desktop Session Launch (Debian GNOME/XFCE, Ubuntu GNOME 46, Ubuntu KDE Plasma 5.27, Arch KDE 6, openSUSE Tumbleweed KDE 6, Fedora 45 KDE 6, Alpine KDE 6)
+        if ((options.desktop === 'gnome' || options.desktop === 'xfce' || options.desktop === 'ubuntu-gnome' || options.desktop === 'ubuntu-kde' || options.desktop === 'arch-kde' || options.desktop === 'opensuse-tumbleweed-kde' || options.desktop === 'fedora-kde' || options.desktop === 'alpine-kde') && options.autostartDesktop) {
           const profile = DEBIAN_DESKTOP_PROFILES[options.desktop];
           this.log(`[Desktop Launcher] Waiting for guest shell readiness to launch ${profile?.name || options.desktop}...`);
           
@@ -527,10 +527,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           // Provision dedicated session launcher scripts
           await this.provisionDesktopLaunchers();
 
-          if (isDebianFirefox) {
-            this.log(`[Desktop Launcher] Launching Debian 13 KDE Plasma 6 with VirGL acceleration...`);
-            await this.runCommand(`sh -c 'RVGPU=1 debian /usr/local/bin/desktop wayland plasma-native >/root/debian-desktop.log 2>&1 &'`, 10000);
-          } else if (options.desktop === 'alpine-kde') {
+          if (options.desktop === 'alpine-kde') {
             this.log(`[Desktop Launcher] Executing verified Alpine 3.24.4 KDE Plasma 6 session script: /usr/local/bin/alpine-kde-session`);
             const launchRes = await this.runCommand(`alpine-kde /usr/local/bin/alpine-kde-session`, 45000);
             if (launchRes.exitCode !== 0) {
