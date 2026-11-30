@@ -154,6 +154,9 @@ let unsaved = 0;        // pieces placed since `map` was last written
 const in_memory = new Map();  // piece -> Uint8Array, for the pieces that are not in `data`
 let direct = true;      // whether read() and write() take views of the machine's (shared) memory
 let ioScratch = null;   // reusable scratch buffer for browsers without direct SharedArrayBuffer I/O
+let takeScratch = null; // reusable 1-piece scratch buffer for take() when writing directly to OPFS
+let drain_cursor = 0;   // round-robin cursor for drain()
+let last_mru_piece = -1; // avoid redundant Map delete+set on consecutive hits to the same piece
 let complained = false;
 let disk_name = "";
 let keep_disk = false;  // the disk is somebody's own (message.keep)
@@ -722,7 +725,8 @@ const keep_piece = (piece, bytes) => {
       }
     }
   }
-  in_memory.set(piece, bytes);
+  in_memory.set(piece, bytes === takeScratch ? bytes.slice() : bytes);
+  last_mru_piece = piece;
   trim_memory(piece);
 };
 
@@ -730,7 +734,7 @@ const keep_piece = (piece, bytes) => {
 const take = (slot, piece) => {
   // (`pool` can be gone when keep_piece returns: if the files were taken away it ended the pool, see storage_lost.)
   const shared = pool, worker = pool_worker;
-  const bytes = new Uint8Array(piece_size);
+  const bytes = (data && !keep_disk && takeScratch) ? takeScratch : new Uint8Array(piece_size);
   bytes.set(new Uint8Array(shared.slots, slot * piece_size, piece_size));
   keep_piece(piece, bytes);
   Atomics.store(shared.state, piece, ST_HAVE);
@@ -842,12 +846,16 @@ const enqueue = (list, kind) => {
 
 /// Pieces asked for ahead of a run: the new ones are queued, the ones that wait at the end of the boot list move up.
 const ahead_of = (list) => {
-  const queued = list.filter((piece) => Atomics.load(pool.state, piece) == ST_QUEUED && !pool.promoted.has(piece));
+  const queued = [];
+  for (let i = 0; i < list.length; i++) {
+    const piece = list[i];
+    if (Atomics.load(pool.state, piece) == ST_QUEUED && !pool.promoted.has(piece)) {
+      pool.promoted.add(piece);
+      queued.push(piece);
+    }
+  }
   enqueue(list, KIND_AHEAD);
   if (queued.length) {
-    for (const piece of queued) {
-      pool.promoted.add(piece);
-    }
     pool_worker.postMessage({ op: "promote", pieces: queued, kind: KIND_AHEAD });
   }
 };
@@ -879,14 +887,20 @@ const touched = (piece) => {
 
 /// Put one piece the fetcher has brought into the files (if one is there). True if it did.
 const drain = () => {
-  for (let slot = 0; slot < SLOTS; slot++) {
+  let took = false;
+  for (let i = 0; i < SLOTS; i++) {
+    if (took && Atomics.load(control, REQUEST) == 1) {
+      break;
+    }
+    const slot = (drain_cursor + i) % SLOTS;
     const piece = Atomics.load(pool.slot_piece, slot) - 1;
     if (piece >= 0 && Atomics.load(pool.state, piece) == ST_READY) {
       take(slot, piece);
-      return true;
+      drain_cursor = (slot + 1) % SLOTS;
+      took = true;
     }
   }
-  return false;
+  return took;
 };
 
 /// Start the fetcher (its script is this one, named "disk-fetcher"). It takes a moment to come up, which is spent on the
@@ -1070,7 +1084,7 @@ const transfer = (write, offset, address, length) => {
         traced[piece] = 1;
         log("trace " + (began - started_at) + " " + disk_name + " " + piece + " " + (how == "kept" ? -1 : Date.now() - began) + " " + how);
       }
-      if (pool && (piece != last_piece)) {
+      if (!write && pool && (piece != last_piece)) {
         last_piece = piece;
         try {
           touched(piece);
@@ -1088,11 +1102,19 @@ const transfer = (write, offset, address, length) => {
           } else {
             view.set(bytes.subarray(within, within + count));
           }
-          if (!keep_disk) {
+          if (!keep_disk && last_mru_piece !== piece) {
             in_memory.delete(piece);  // (the most lately used goes last, see trim_memory)
             in_memory.set(piece, bytes);
+            last_mru_piece = piece;
           }
           break;
+        }
+        if (!write) {
+          const mirrored = mirror.get(piece);
+          if (mirrored) {
+            view.set(mirrored.subarray(within, within + count));
+            break;
+          }
         }
         const at = (place[piece] - 1) * piece_size + within;
         let done;
@@ -1412,7 +1434,7 @@ const serve = () => {
       postMessage({ method: "shutdown_complete", ok: result === 0, disk: disk_name, metrics: { ...metrics, generation: meta_gen } });
       return;
     }
-    if (unsaved >= 64) {
+    if (unsaved >= 128) {
       save();
     }
   }
@@ -1432,6 +1454,8 @@ const disk_main = async (event) => {
     const manifest = await (await fetch(base + "manifest.json", { cache: "no-store" })).json();
     size = manifest.size;
     piece_size = manifest.piece;
+    ioScratch = new Uint8Array(Math.max(piece_size, 65536));
+    takeScratch = new Uint8Array(piece_size);
     const pieces = Math.ceil(size / piece_size);
     // Probe consolidated HTTP Range source if declared (never trust Accept-Ranges alone)
     range_url = "";
@@ -1519,13 +1543,7 @@ const disk_main = async (event) => {
         }
       }
     } else if (data && message.keep) {
-      // A disk that is somebody's own, from before: a copy of it in memory (if it is small enough) so that it can go on
-      // if the browser takes its files away. Nothing else has what is on it.
-      for (let piece = 0; piece < place.length && !lost; piece++) {
-        if (place[piece]) {
-          mirror_piece(piece);
-        }
-      }
+      // Lazy mirror on first read/write in transfer() and keep_piece() avoids blocking startup.
     }
     if (message.keep) {
       present.fill(0);  // what is not here is zeros

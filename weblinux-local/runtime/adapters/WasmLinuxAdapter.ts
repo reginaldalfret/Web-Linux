@@ -401,13 +401,13 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
       const diskConfig = [
         {
-          worker: `/disk-worker.js?v=${Date.now()}`,
+          worker: `/disk-worker.js`,
           url: rootUrl,
           name: rootDiskId,
           reset: !!options.freshRootDisk,
         },
         {
-          worker: `/disk-worker.js?v=${Date.now()}`,
+          worker: `/disk-worker.js`,
           url: `/disk/home/`,
           keep: true,
           name: homeDiskId,
