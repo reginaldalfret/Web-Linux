@@ -742,8 +742,9 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           executionTimeMs: ms,
           timedOut,
         });
-        this.activeIntervals.add(timer);
-      });
+      }, 25);
+      this.activeIntervals.add(timer);
+    });
   }
 
   public async shutdown(): Promise<void> {
