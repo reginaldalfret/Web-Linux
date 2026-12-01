@@ -678,13 +678,18 @@
     wasm_load_executable: (bin_start, bin_end, data_start, table_start) => {
       programs_loaded++;
       program_size = Number(bin_end) - Number(bin_start);
-      const program_key = share_programs ? "program:" + dl_key(Number(bin_start), program_size) : null;
+      const program_key = "program:" + dl_key(Number(bin_start), program_size);
       const meta_cache = (self.__rv_program_meta_cache ||= new Map());
-      const meta = program_key ? meta_cache.get(program_key) : null;
+      const meta = meta_cache.get(program_key) || (self.__rv_dl_meta ? self.__rv_dl_meta.get(program_key) : null);
       let cached_user_bytes = null;
       if (meta) {
         old_signal_read = meta.old_signal_read;
-        user_executable_may_cache = meta.may_cache;
+        user_executable_may_cache = meta.may_cache === null || meta.may_cache === undefined
+          ? null
+          : (typeof meta.may_cache === "boolean" ? Promise.resolve(meta.may_cache) : meta.may_cache);
+        if (!meta_cache.has(program_key)) {
+          meta_cache.set(program_key, { old_signal_read, may_cache: user_executable_may_cache });
+        }
       } else {
         // (18) Was the program linked with the musl whose __libc_handle_signal reads info_param from address 12 (the
         // code of that read: global.get 0, i64.const 4, i64.const 8, i64.add, i64.load)? Only then does the runtime
@@ -704,28 +709,29 @@
         }
         if (jit_cache && jit_cache_program) {
           cached_user_bytes = new Uint8Array(memory.buffer).slice(bin_start, bin_end);
-          user_executable_may_cache = crypto.subtle.digest("SHA-256", cached_user_bytes).then((digest) =>
-            Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("") == jit_cache_program,
-            () => false);
+          user_executable_may_cache = crypto.subtle.digest("SHA-256", cached_user_bytes).then((digest) => {
+            const ok = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("") == jit_cache_program;
+            port.postMessage({ method: "dl_meta", key: program_key, old_signal_read, may_cache: ok });
+            return ok;
+          }, () => false);
         } else {
           user_executable_may_cache = null;
+          port.postMessage({ method: "dl_meta", key: program_key, old_signal_read, may_cache: null });
         }
-        if (program_key) {
-          if (meta_cache.size >= 64) {
-            meta_cache.delete(meta_cache.keys().next().value);
-          }
-          meta_cache.set(program_key, { old_signal_read, may_cache: user_executable_may_cache });
+        if (meta_cache.size >= 64) {
+          meta_cache.delete(meta_cache.keys().next().value);
         }
+        meta_cache.set(program_key, { old_signal_read, may_cache: user_executable_may_cache });
       }
       // (27) The same program is compiled once: by content, from the modules the page has, else here and told to the page.
-      const program_have = program_key ? dl_shared.get(program_key) : undefined;
+      const program_have = share_programs ? dl_shared.get(program_key) : undefined;
       if (program_have) {
         user_executable = Promise.resolve(program_have);
         port.postMessage({ method: "dl_load", key: program_key, how: "shared", size: program_size, runner: runner_name, us: 0 });
       } else {
         const user_bytes = cached_user_bytes || new Uint8Array(memory.buffer).slice(bin_start, bin_end);
         user_executable = firefox_compile_retry_async(() => jit_program_compile(user_bytes));
-        if (program_key) {
+        if (share_programs) {
           user_executable.then((module) => {
             if (!dl_shared.has(program_key)) {
               dl_shared.set(program_key, module);
@@ -1125,6 +1131,7 @@
       jit_gate = message.jit_gate ? new Int32Array(message.jit_gate) : null;
       dl_on = message.dl === true;
       dl_shared = message.dl_modules || new Map();
+      self.__rv_dl_meta = message.dl_meta || null;
       share_programs = message.share_programs === true;
       switches_main = message.switches_main === true;
       switch_ring = message.switch_ring || null;
@@ -1805,6 +1812,9 @@
           }
           if (message.dl_modules) {
             dl_shared = message.dl_modules;  // (26) what the main thread has compiled by now
+          }
+          if (message.dl_meta) {
+            self.__rv_dl_meta = message.dl_meta;
           }
           share_programs = message.share_programs === true;
           if (message.user_executable) {

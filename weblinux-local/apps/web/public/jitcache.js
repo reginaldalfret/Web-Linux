@@ -196,7 +196,8 @@
   /// base + "jitcache.bin" is the store. Its bytes, if they are there and are what the description says; else null.
   async function fetch_image(base, log) {
     try {
-      const described = await fetch(base + "jitcache.json", { cache: "no-cache" });
+      const sig = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(1200) : undefined;
+      const described = await fetch(base + "jitcache.json", { cache: "no-cache", signal: sig });
       if (!described.ok) {
         return null;
       }

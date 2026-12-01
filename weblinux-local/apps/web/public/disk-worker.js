@@ -1451,7 +1451,7 @@ const disk_main = async (event) => {
     if (!message.keep) {
       make_fetcher();  // (the home disk's is made when it is known that it has pieces to copy)
     }
-    const manifest = await (await fetch(base + "manifest.json", { cache: "no-store" })).json();
+    const manifest = await (await fetch(base + "manifest.json", { cache: "no-cache" })).json();
     size = manifest.size;
     piece_size = manifest.piece;
     ioScratch = new Uint8Array(Math.max(piece_size, 65536));

@@ -175,8 +175,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
     let totalBytes = assets.reduce((acc, a) => acc + a.expectedSize, 0);
     let loadedBytes = 0;
 
-    for (let i = 0; i < assets.length; i++) {
-      const asset = assets[i];
+    await Promise.all(assets.map(async (asset, i) => {
       this.log(`[Asset Pipeline] Downloading ${asset.name} (${Math.round(asset.expectedSize / 1024 / 1024 * 10) / 10} MiB)...`);
 
       const res = await fetch(asset.path);
@@ -257,7 +256,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
       } else if (asset.id === 'initrd') {
         this.cachedInitrdBuffer = buffer;
       }
-    }
+    }));
 
     this.updateStatus({ state: 'ready' });
   }
@@ -430,12 +429,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           const m = event.data;
           if (m && m.type === 'table') {
             this.log(`[Wayland Compositor] Window server active at 0x${m.address.toString(16)} (PID ${m.pid}) [${m.width}x${m.height}]`);
-            this.updateStatus({ waylandActive: true, state: 'desktop_ready' });
-            setTimeout(() => {
-              if (this.status.state === 'desktop_ready') {
-                this.updateStatus({ state: 'running' });
-              }
-            }, 300);
+            this.updateStatus({ waylandActive: true, state: 'running' });
           }
         };
       }
@@ -496,7 +490,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
         this.log(`[Runtime] Launching kernel workers...`);
         this.activeOs = await (window as any).linux(
-          `/linux-worker.js?v=${Date.now()}`,
+          `/linux-worker.js`,
           'wasm64_nommu',
           vmlinuxModule,
           bootCmdline,
@@ -526,8 +520,8 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
           this.updateStatus({ state: 'compositor_starting' });
 
-          // Provision dedicated session launcher scripts
-          await this.provisionDesktopLaunchers();
+          // Provision dedicated session launcher script for active desktop
+          await this.provisionDesktopLaunchers(options.desktop);
 
           if (options.desktop === 'alpine-kde') {
             this.log(`[Desktop Launcher] Executing verified Alpine 3.24.4 KDE Plasma 6 session script: /usr/local/bin/alpine-kde-session`);
@@ -656,7 +650,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         setTimeout(() => {
           if (this.activeOs && this.status.shellReady) {
             this.runCommand(
-              `${chrootTarget} /usr/local/bin/weblinux-branding-v2-autostart`,
+              `[ -f /root/.local/state/weblinux/branding-v2-logo-wallpaper-applied ] || ${chrootTarget} /usr/local/bin/weblinux-branding-v2-autostart`,
               70000
             ).catch(() => {});
           }
@@ -742,7 +736,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           executionTimeMs: ms,
           timedOut,
         });
-      }, 25);
+      }, 8);
       this.activeIntervals.add(timer);
     });
   }
@@ -834,7 +828,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
     }
   }
 
-  public async provisionDesktopLaunchers(): Promise<void> {
+  public async provisionDesktopLaunchers(targetDesktop?: string): Promise<void> {
     this.log(`[Desktop Launcher] Provisioning session entrypoint scripts into guest...`);
     const gnomeSessionScript = 
 `if [ -d /debian ]; then
@@ -1029,8 +1023,8 @@ if [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; then
     echo "plasma" > "$XDG_RUNTIME_DIR/wlserver.shell"
     WLSERVER_SHELL=plasma HOSTNODE_HOME=/run/wlserver /run/hostnode/hostnode > /root/kwin.log 2>&1 &
     i=0
-    while [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && [ $i -lt 50 ]; do
-      sleep 0.1
+    while [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && [ $i -lt 80 ]; do
+      sleep 0.05
       i=$((i + 1))
     done
   fi
@@ -1041,9 +1035,25 @@ if [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; then
   exit 1
 fi
 
+export QML_DISK_CACHE_PATH=/root/.cache/qmlcache
+export MESA_SHADER_CACHE_DIR=/root/.cache/mesa_shader_cache
+export QT_LOGGING_RULES="*.debug=false;qt.qpa.*=false"
+mkdir -p /root/.cache/qmlcache /root/.cache/mesa_shader_cache
+cat <<ENVEOF > "$XDG_RUNTIME_DIR/session.env"
+export XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR"
+export WAYLAND_DISPLAY="$WAYLAND_DISPLAY"
+export DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
+export QT_QPA_PLATFORM="$QT_QPA_PLATFORM"
+export GALLIUM_DRIVER="$GALLIUM_DRIVER"
+export VTEST_SOCKET_NAME="$VTEST_SOCKET_NAME"
+export QML_DISK_CACHE_PATH="$QML_DISK_CACHE_PATH"
+export MESA_SHADER_CACHE_DIR="$MESA_SHADER_CACHE_DIR"
+export QT_LOGGING_RULES="$QT_LOGGING_RULES"
+ENVEOF
+command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS QT_QPA_PLATFORM GALLIUM_DRIVER VTEST_SOCKET_NAME QML_DISK_CACHE_PATH MESA_SHADER_CACHE_DIR QT_LOGGING_RULES 2>/dev/null || true
+
 echo "[Ubuntu KDE Launcher] Wayland display $WAYLAND_DISPLAY ready. Launching Plasma 5.27..." | tee -a /root/ubuntu-kde-session.log
 nohup plasmashell --no-respawn > /root/plasma-shell.log 2> /root/qt.log &
-sleep 2
 echo "[Ubuntu KDE Launcher] Plasma 5.27 session started (PID $!)." | tee -a /root/ubuntu-kde-session.log
 EOF
 chmod +x /ubuntu/usr/local/bin/ubuntu-kde-session
@@ -1087,11 +1097,48 @@ if [ -f /debian/usr/local/bin/desktop ]; then
   sed -i 's/dbus-update-activation-environment __EGL_VENDOR_LIBRARY_FILENAMES=\\/nonexistent/dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>\\/dev\\/null || true/' /debian/usr/local/bin/desktop
 fi`;
 
-    await this.runCommand(gnomeSessionScript, 5000);
-    await this.runCommand(xfceSessionScript, 5000);
-    await this.runCommand(ubuntuGnomeSessionScript, 5000);
-    await this.runCommand(ubuntuKdeSessionScript, 5000);
-    await this.runCommand(qt6VirglPatchScript, 5000);
+    if (!targetDesktop || targetDesktop === 'gnome') await this.runCommand(gnomeSessionScript, 5000);
+    if (!targetDesktop || targetDesktop === 'xfce') await this.runCommand(xfceSessionScript, 5000);
+    if (!targetDesktop || targetDesktop === 'ubuntu-gnome') await this.runCommand(ubuntuGnomeSessionScript, 5000);
+    if (!targetDesktop || targetDesktop === 'ubuntu-kde') await this.runCommand(ubuntuKdeSessionScript, 5000);
+    const activeDir =
+      targetDesktop === 'arch-kde' ? '/arch' :
+      targetDesktop === 'opensuse-tumbleweed-kde' ? '/opensuse' :
+      targetDesktop === 'fedora-kde' ? '/fedora' :
+      targetDesktop === 'alpine-kde' ? '/alpine' :
+      targetDesktop === 'kde-plasma' ? '/debian' : '';
+    if (!targetDesktop || activeDir) {
+      const scopedPatchScript =
+`D_LIST="${activeDir || '/arch /opensuse /fedora /alpine /debian'}"
+for d in $D_LIST; do
+  [ -d "$d" ] || continue
+  [ -f "$d/etc/.weblinux-virgl-v23" ] && continue
+  mkdir -p "$d/root/.config" "$d/root/.cache/qmlcache" "$d/root/.cache/mesa_shader_cache"
+  printf '[Basic Settings]\\nIndexing-Enabled=false\\n' > "$d/root/.config/baloofilerc"
+  rm -f "$d/usr/share/dbus-1/system-services/org.freedesktop.UDisks2.service" 2>/dev/null || true
+  for f in "$d/usr/local/bin/arch-kde-session" "$d/usr/local/bin/opensuse-kde-session" "$d/usr/local/bin/fedora-kde-session" "$d/usr/local/bin/alpine-kde-session"; do
+    if [ -f "$f" ]; then
+      sed -i '/export DISPLAY=:0/d' "$f"
+      sed -i 's/export NO_AT_BRIDGE=1/export NO_AT_BRIDGE=1 QT_ACCESSIBILITY=0/' "$f"
+      if ! grep -q "NO_AT_BRIDGE" "$f"; then
+        sed -i '/export QT_QPA_PLATFORM=wayland/a\\export NO_AT_BRIDGE=1 QT_ACCESSIBILITY=0 QML_DISK_CACHE_PATH=/root/.cache/qmlcache MESA_SHADER_CACHE_DIR=/root/.cache/mesa_shader_cache QT_LOGGING_RULES="*.debug=false;qt.qpa.*=false"' "$f"
+      fi
+      sed -i 's/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext LIBGL_ALWAYS_SOFTWARE=1 nohup plasmashell/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext nohup plasmashell/g' "$f"
+      sed -i 's/sleep 0\\.1/sleep 0.05/g' "$f"
+      sed -i '/^sleep 2$/d' "$f"
+      if ! grep -q "dbus-update-activation-environment" "$f"; then
+        sed -i '/export VTEST_SOCKET_NAME=/a\\  unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND QMLSCENE_DEVICE\\n  command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME QT_QPA_PLATFORM WAYLAND_DISPLAY XDG_RUNTIME_DIR NO_AT_BRIDGE QT_ACCESSIBILITY QML_DISK_CACHE_PATH MESA_SHADER_CACHE_DIR 2>/dev/null || true' "$f"
+      fi
+    fi
+  done
+  if [ -f "$d/usr/local/bin/desktop" ]; then
+    sed -i 's/unset QT_QUICK_BACKEND$/unset QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE QMLSCENE_DEVICE/' "$d/usr/local/bin/desktop"
+    sed -i 's/dbus-update-activation-environment __EGL_VENDOR_LIBRARY_FILENAMES=\\/nonexistent/dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>\\/dev\\/null || true/' "$d/usr/local/bin/desktop"
+  fi
+  touch "$d/etc/.weblinux-virgl-v23"
+done`;
+      await this.runCommand(scopedPatchScript, 5000);
+    }
     this.log(`[Desktop Launcher] Provisioned desktop session entrypoints.`);
   }
 
@@ -1323,19 +1370,20 @@ fi`;
       '/background.js',
     ];
 
-    for (const src of scripts) {
-      if (!document.querySelector(`script[src="${src}"]`)) {
-        await new Promise<void>((resolve) => {
-          const s = document.createElement('script');
-          s.src = src;
-          s.onload = () => resolve();
-          s.onerror = (e) => {
-            console.warn(`Could not load script ${src}:`, e);
-            resolve();
-          };
-          document.head.appendChild(s);
-        });
+    await Promise.all(scripts.map((src) => {
+      if (document.querySelector(`script[src="${src}"]`)) {
+        return Promise.resolve();
       }
-    }
+      return new Promise<void>((resolve) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = () => resolve();
+        s.onerror = (e) => {
+          console.warn(`Could not load script ${src}:`, e);
+          resolve();
+        };
+        document.head.appendChild(s);
+      });
+    }));
   }
 }

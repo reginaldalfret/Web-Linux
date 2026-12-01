@@ -508,6 +508,12 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       }
     },
 
+    dl_meta: (message) => {
+      if (message && message.key && !dl_meta.has(message.key)) {
+        dl_meta.set(message.key, { old_signal_read: message.old_signal_read, may_cache: message.may_cache });
+      }
+    },
+
     dl_load: (message) => {
       // (26) A Worker loaded a library: how it got the module ("compile": it compiled one, and this is it).
       if (message.module && !dl_modules.has(message.key)) {
@@ -582,6 +588,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
   /// library's code however many programs and threads use it. dl_log is what happened, for tests and tools.
   const dl_enabled = rv_dl_wanted(typeof location != "undefined" ? location.search : (globalThis.rv_query || ""), typeof navigator != "undefined" ? navigator.userAgent : "");
   const dl_modules = new Map();
+  const dl_meta = new Map();
   /// (27) Programs compiled once per page (linux-worker.js): on in Firefox, where the engine does not share the code
   /// of identical modules and caps all the code of a process at 2 GiB; ?share=1 turns it on elsewhere, ?share=0 off.
   const share_search = typeof location != "undefined" ? location.search : (globalThis.rv_query || "");
@@ -751,7 +758,8 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
     if (spare) {
       spare.worker.postMessage({ ...options, method: "assign", runner_name: runner_name,
                                  jit_modules: jit_share ? jit_modules : null,
-                                 dl_modules: dl_enabled || share_programs ? dl_modules : null, share_programs: share_programs });
+                                 dl_modules: dl_enabled || share_programs ? dl_modules : null,
+                                 dl_meta: dl_meta, share_programs: share_programs });
       tasks[new_task] = spare;
     } else {
       tasks[new_task] = make_vmlinux_runner(runner_name, options);
@@ -848,6 +856,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       jit_cell: jit_cell,
       dl: dl_enabled,
       dl_modules: options.runner_type === "spare" ? null : (dl_enabled || share_programs ? dl_modules : null),
+      dl_meta: options.runner_type === "spare" ? null : dl_meta,
       share_programs: share_programs,
       jit_modules: options.runner_type === "spare" ? null : (jit_share ? jit_modules : null),
       jit_share: jit_share,

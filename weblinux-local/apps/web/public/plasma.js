@@ -122,7 +122,7 @@
       askConfig(m.pid);
       setTimeout(() => {
         channel.postMessage({ type: "tray-list" });
-      }, 3000);
+      }, 500);
     }
   };
 
