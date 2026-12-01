@@ -635,6 +635,13 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
       // For KDE Plasma 5/6: monitor compositor readiness timeout & trigger idempotent v2 branding migration
       if (isKde) {
+        if (options.desktop === 'kde-plasma' && options.autostartDesktop) {
+          this.shellReadyPromise?.then(() => {
+            if (this.activeOs) {
+              this.provisionDesktopLaunchers('kde-plasma').catch(() => {});
+            }
+          });
+        }
         setTimeout(() => {
           if (this.status.state === 'booting' && !this.status.waylandActive) {
             this.log(`[Runtime Warning] Wayland compositor not yet active after 25s; transitioning to running while compositor settles.`);
@@ -647,14 +654,20 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           options.desktop === 'opensuse-tumbleweed-kde' ? 'opensuse-kde' :
           options.desktop === 'fedora-kde' ? 'fedora-kde' :
           options.desktop === 'alpine-kde' ? 'alpine-kde' : 'debian';
+        const chrootDir =
+          options.desktop === 'ubuntu-kde' ? 'ubuntu' :
+          options.desktop === 'arch-kde' ? 'arch' :
+          options.desktop === 'opensuse-tumbleweed-kde' ? 'opensuse' :
+          options.desktop === 'fedora-kde' ? 'fedora' :
+          options.desktop === 'alpine-kde' ? 'alpine' : 'debian';
         setTimeout(() => {
           if (this.activeOs && this.status.shellReady) {
             this.runCommand(
-              `[ -f /root/.local/state/weblinux/branding-v2-logo-wallpaper-applied ] || ${chrootTarget} /usr/local/bin/weblinux-branding-v2-autostart`,
+              `[ -f /${chrootDir}/root/.local/state/weblinux/branding-v2-logo-wallpaper-applied ] || ${chrootTarget} /usr/local/bin/weblinux-branding-v2-autostart`,
               70000
             ).catch(() => {});
           }
-        }, 30000);
+        }, 65000);
       } else if (options.desktop === 'cli' || options.manifest.id === 'ubuntu') {
         setTimeout(() => {
           if (this.status.state === 'booting' || this.status.state === 'shell_ready') {

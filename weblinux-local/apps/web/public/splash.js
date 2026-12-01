@@ -788,7 +788,7 @@
       }
     }
     if (session.stages.has("ready")) {
-      if (!session.stages.has("ksmserver") && now - session.lastStage < 800) {
+      if (!session.stages.has("ksmserver") && now - session.lastStage < 150) {
         again();	// (the session's services, a moment more: the server says so soon after)
         return;
       }
