@@ -220,7 +220,7 @@
   const surfaces = new Map();	// slot -> { id, texture, w, h, present }
   const consoleSurface = { texture: null, w: 0, h: 0 };
   const stats = {
-    frames: 0, uploads: 0, uploadBytes: 0, fullBytes: 0, consoleBytes: 0, lastFrameBytes: 0, lastFrameFull: 0,
+    frames: 0, renders: 0, skippedFrames: 0, uploads: 0, uploadBytes: 0, fullBytes: 0, consoleBytes: 0, lastFrameBytes: 0, lastFrameFull: 0,
     lastFrameRects: 0, windows: 0, fps: 0, perFrame: 0, perFrameFull: 0, perFrameConsole: 0, startedAt: 0, lastReport: 0,
     reportFrames: 0, reportBytes: 0, reportFull: 0, reportConsole: 0, sharedViews: true, log: [],
   };
@@ -352,7 +352,7 @@
     canvas.id = "display-canvas";
     canvas.style.cssText = "position: absolute; left: 0; top: 0; display: none; pointer-events: none; background: #1d2b36;";
     stage.appendChild(canvas);
-    gl = canvas.getContext("webgl2", { alpha: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
+    gl = canvas.getContext("webgl2", { alpha: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
     if (!gl) {
       say("display: no WebGL2 here; windows cannot be drawn");
       return false;
@@ -411,17 +411,31 @@
   // One rectangle of a buffer into the bound texture. The source is a view over the machine's memory;
   // the row length and the skips pick the rectangle out of it.
   let scratch = null;
-  const upload = (buffer, address, stride, x, y, w, h) => {
+  let lastUnpackRow = -1, lastUnpackSkipX = -1, lastUnpackSkipY = -1;
+  const setUnpack = (rowLen, skipX, skipY) => {
+    if (lastUnpackRow !== rowLen) {
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, rowLen);
+      lastUnpackRow = rowLen;
+    }
+    if (lastUnpackSkipX !== skipX) {
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, skipX);
+      lastUnpackSkipX = skipX;
+    }
+    if (lastUnpackSkipY !== skipY) {
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, skipY);
+      lastUnpackSkipY = skipY;
+    }
+  };
+  const upload = (buffer, address, stride, x, y, w, h, srcView) => {
     const bytes = stride * (y + h);
     if (address + bytes > buffer.byteLength) {
       return 0;
     }
     if (sharedViews) {
       try {
-        gl.pixelStorei(gl.UNPACK_ROW_LENGTH, stride >> 2);
-        gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x);
-        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(buffer, address, bytes), 0);
+        setUnpack(stride >> 2, x, y);
+        const view = srcView && srcView.byteLength >= bytes ? srcView : new Uint8Array(buffer, address, bytes);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, view, 0);
         return w * h * 4;
       } catch (error) {
         sharedViews = false;
@@ -434,7 +448,7 @@
     if (!scratch || scratch.length < need) {
       scratch = new Uint8Array(Math.max(need, 1 << 20));
     }
-    const src = new Uint8Array(buffer, address, bytes);
+    const src = srcView && srcView.byteLength >= bytes ? srcView : new Uint8Array(buffer, address, bytes);
     const rowBytes = w * 4;
     if (x === 0 && rowBytes === stride) {
       scratch.set(src.subarray(y * stride, y * stride + need));
@@ -447,16 +461,14 @@
         dstOff += rowBytes;
       }
     }
-    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
-    gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
-    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    setUnpack(0, 0, 0);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, scratch, 0);
     return need;
   };
 
-  // A slot, read whole (again if the server was writing it).
+  // A slot, read whole (again if the server was writing it; bounded to avoid main-thread hang).
   const readSlot = (v, w32, at) => {
-    for (;;) {
+    for (let tries = 0; tries < 256; tries++) {
       const seq1 = Atomics.load(w32, at / 4);
       if (seq1 & 1) {
         continue;
@@ -487,6 +499,7 @@
         return s;
       }
     }
+    return null;
   };
 
   const text = (buffer, at) => {
@@ -498,7 +511,28 @@
     return decoder.decode(m.slice(0, end));
   };
 
-  const screen = () => document.getElementById("screen");
+  let cachedScreenEl = null, cachedScreenBox = null, cachedStageBox = null;
+  const screen = () => {
+    if (cachedScreenEl && cachedScreenEl.isConnected) return cachedScreenEl;
+    cachedScreenEl = document.getElementById("screen");
+    return cachedScreenEl;
+  };
+  const invalidateScreenBoxes = () => {
+    cachedScreenBox = null;
+    cachedStageBox = null;
+  };
+  const getScreenBox = () => {
+    const s = screen();
+    if (!s) return null;
+    if (!cachedScreenBox) cachedScreenBox = s.getBoundingClientRect();
+    return cachedScreenBox;
+  };
+  const getStageBox = () => {
+    const s = screen();
+    if (!s || !s.parentElement) return null;
+    if (!cachedStageBox) cachedStageBox = s.parentElement.getBoundingClientRect();
+    return cachedStageBox;
+  };
 
   // ---- the screen's size: the page's, in CSS pixels, and its scale
 
@@ -546,6 +580,7 @@
     sc.style.width = want[0] + "px";
     sc.style.height = want[1] + "px";
     sc.style.maxWidth = "none";
+    invalidateScreenBoxes();
     if (sized && sized.join() === want.join()) {
       return;
     }
@@ -568,10 +603,11 @@
   };
   // (The window's size changes in many small steps while it is dragged: the last one counts.)
   const resizeSoon = () => {
+    invalidateScreenBoxes();
     clearTimeout(sizeTimer);
     sizeTimer = setTimeout(resize, 150);
   };
-  window.addEventListener("resize", resizeSoon);
+  window.addEventListener("resize", resizeSoon, { passive: true });
   document.addEventListener("fullscreenchange", () => {
     resizeSoon();
     if (!document.fullscreenElement && navigator.keyboard && navigator.keyboard.unlock) {
@@ -588,32 +624,50 @@
 
   // Lay the canvas over #screen, with as many pixels as the server's screen has at its scale.
   let screenNow = [1024, 768, 1];
-  let lastAlignW = -1, lastAlignH = -1;
+  let lastAlignW = -1, lastAlignH = -1, lastUniformW = -1, lastUniformH = -1;
   const align = (v, t) => {
-    const s = screen();
+    let changed = false;
     const [w, h, scale] = screenNow = serverSize(v, t);
     if (canvas.width !== w * scale || canvas.height !== h * scale) {
       canvas.width = w * scale;
       canvas.height = h * scale;
       gl.viewport(0, 0, canvas.width, canvas.height);
+      changed = true;
     }
-    gl.uniform2f(uniforms.screen, w, h);
-    if (s) {
-      const box = s.getBoundingClientRect();
+    if (lastUniformW !== w || lastUniformH !== h) {
+      lastUniformW = w;
+      lastUniformH = h;
+      gl.uniform2f(uniforms.screen, w, h);
+      changed = true;
+    }
+    const box = getScreenBox();
+    if (box) {
       if (box.width !== lastAlignW || box.height !== lastAlignH) {
         lastAlignW = box.width;
         lastAlignH = box.height;
         canvas.style.width = box.width + "px";
         canvas.style.height = box.height + "px";
+        changed = true;
       }
     }
+    return changed;
   };
 
+  let glDrawnOnce = false, lastFocusRendered = -1, lastDesktopRendered = -1, lastAppsSerialRendered = -1, lastKbdStatusRendered = -1;
   const stop = (why) => {
     if (active) {
       say("display: " + why + "; the frame buffer is the screen again");
+      if (typeof lostKeyboard === "function") lostKeyboard();
     }
     active = false;
+    glDrawnOnce = false;
+    lastFocusRendered = -1;
+    lastDesktopRendered = -1;
+    lastAppsSerialRendered = -1;
+    lastKbdStatusRendered = -1;
+    lastUnpackRow = -1;
+    lastUnpackSkipX = -1;
+    lastUnpackSkipY = -1;
     table = null;
     sized = null;
     clearChrome();
@@ -753,8 +807,16 @@
       }
     }
     desktopNow = shellVersion ? Math.max(1, v.getUint32(t + H_DESKTOP_CURRENT, true)) : 1;
-    restoreState();
-    align(v, t);
+    const focusNow = v.getUint32(t + H_FOCUS, true);
+    const appsSerialNow = table.version >= 3 ? v.getUint32(t + H_APPS_SERIAL, true) : 0;
+    const kbdStatusNow = v.getUint32(t + H_KBD_STATUS, true);
+    const hasFxAnim = fx.anims.size > 0 || fx.ghosts.length > 0 || fx.closing.size > 0 || !!fx.slide;
+    let dirtyScene = !glDrawnOnce || showConsole || hasFxAnim || focusNow !== lastFocusRendered
+      || desktopNow !== lastDesktopRendered || appsSerialNow !== lastAppsSerialRendered
+      || kbdStatusNow !== lastKbdStatusRendered || now < statusUntil;
+    if (align(v, t)) {
+      dirtyScene = true;
+    }
     stats.frames++;
     Atomics.store(w32, (t + H_PAGE_FRAME) / 4, stats.frames);
     if (!document.hidden) {
@@ -775,15 +837,24 @@
         if (oldSurface) {
           retire(oldSurface);
           surfaces.delete(i);
+          dirtyScene = true;
         }
         continue;
       }
-      const s = readSlot(v, w32, at);
       let surface = surfaces.get(i);
-      if (!s.id || !s.buffer || !s.bw || !s.bh) {
+      if (!(seqFast & 1) && surface && surface.seq === seqFast && surface.id === w32[(at + S_ID) >> 2]
+          && surface.lastSlot && surface.lastSlot.format !== FORMAT_GPU) {
+        const s = surface.lastSlot;
+        s.surface = surface;
+        windows.push(s);
+        continue;
+      }
+      const s = readSlot(v, w32, at);
+      if (!s || !s.id || !s.buffer || !s.bw || !s.bh) {
         if (surface) {
           retire(surface);
           surfaces.delete(i);
+          dirtyScene = true;
         }
         continue;
       }
@@ -802,15 +873,28 @@
         const ready = done === null || ((done - serial) | 0) >= 0;
         const g = gpu && gpu.texture(pid, res, ready ? s.present : 0);
         if (!g) {
+          if (surface) dirtyScene = true;
           surfaces.delete(i);
           continue;
         }
-        surface = { id: s.id, texture: null, gpu: g, w: s.bw, h: s.bh, present: g.present || s.present, filter: gl.NEAREST };
-        surfaces.set(i, surface);
+        const nextPresent = g.present || s.present;
+        if (surface && surface.gpu && surface.id === s.id) {
+          surface.gpu = g;
+          surface.w = s.bw;
+          surface.h = s.bh;
+          surface.present = nextPresent;
+          surface.seq = seqFast;
+        } else {
+          surface = { id: s.id, texture: null, gpu: g, w: s.bw, h: s.bh, present: nextPresent, filter: gl.NEAREST, seq: seqFast };
+          surfaces.set(i, surface);
+          dirtyScene = true;
+        }
         if (surface.present !== before && (!g.present || g.present === s.present)) {
           stats.gpuPresents = (stats.gpuPresents || 0) + 1;
           Atomics.store(w32, (at + S_UPLOADED) / 4, s.present);
+          dirtyScene = true;
         }
+        if (seqFast !== surface.seq) dirtyScene = true;
         s.surface = surface;
         // (as for any window below: without its desktop a GPU window counts as on another one, never drawn)
         s.desktop = shellVersion ? s.desktopRaw : 1;
@@ -821,43 +905,58 @@
       if (surface && (surface.id !== s.id || !surface.texture)) {
         retire(surface);
         surface = null;
+        dirtyScene = true;
       }
       if (!surface) {
-        surface = { id: s.id, texture: newTexture(s.bw, s.bh), w: s.bw, h: s.bh, present: 0, filter: gl.NEAREST };
+        surface = { id: s.id, texture: newTexture(s.bw, s.bh), w: s.bw, h: s.bh, present: 0, filter: gl.NEAREST, seq: -1, lastSlot: null };
         surfaces.set(i, surface);
+        dirtyScene = true;
       }
-      gl.bindTexture(gl.TEXTURE_2D, surface.texture);
       // Sharp where a buffer pixel is a whole number of the canvas's (a scale-2 buffer on a scale-2 screen, or a
       // scale-1 buffer doubled), smoothed where it is not (a viewport's destination size, say).
       const ratio = screenNow[2] * s.w / s.bw;
       const filter = Math.abs(ratio - Math.round(ratio)) < 0.01 ? gl.NEAREST : gl.LINEAR;
-      if (filter !== surface.filter) {
-        surface.filter = filter;
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-      }
-      if (surface.w !== s.bw || surface.h !== s.bh) {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, s.bw, s.bh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        surface.w = s.bw;
-        surface.h = s.bh;
-        surface.present = 0;	// (everything again)
-      }
-      if (s.present !== surface.present) {
-        const rects = surface.present === 0 || s.damage === null ? [[0, 0, s.bw, s.bh]] : s.damage;
-        for (const r of rects) {
-          const x = Math.max(0, r[0]), y = Math.max(0, r[1]);
-          const w = Math.min(s.bw, r[0] + r[2]) - x, h = Math.min(s.bh, r[1] + r[3]) - y;
-          if (w > 0 && h > 0) {
-            frameBytes += upload(buffer, s.buffer, s.stride, x, y, w, h);
-            frameRects++;
-          }
+      const needFilter = filter !== surface.filter;
+      const needResize = surface.w !== s.bw || surface.h !== s.bh;
+      const needUpload = s.present !== surface.present || needResize;
+      if (needFilter || needResize || needUpload) {
+        dirtyScene = true;
+        gl.bindTexture(gl.TEXTURE_2D, surface.texture);
+        if (needFilter) {
+          surface.filter = filter;
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
         }
-        frameFull += s.stride * s.bh;
-        surface.present = s.present;
-        stats.uploads++;
-        Atomics.store(w32, (at + S_UPLOADED) / 4, s.present);
-        ringBell();
+        if (needResize) {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, s.bw, s.bh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          surface.w = s.bw;
+          surface.h = s.bh;
+          surface.present = 0;	// (everything again)
+        }
+        if (s.present !== surface.present) {
+          const rects = surface.present === 0 || s.damage === null ? [[0, 0, s.bw, s.bh]] : s.damage;
+          const totalBytes = s.stride * s.bh;
+          const srcView = s.buffer + totalBytes <= buffer.byteLength ? new Uint8Array(buffer, s.buffer, totalBytes) : null;
+          for (const r of rects) {
+            const x = Math.max(0, r[0]), y = Math.max(0, r[1]);
+            const w = Math.min(s.bw, r[0] + r[2]) - x, h = Math.min(s.bh, r[1] + r[3]) - y;
+            if (w > 0 && h > 0) {
+              frameBytes += upload(buffer, s.buffer, s.stride, x, y, w, h, srcView);
+              frameRects++;
+            }
+          }
+          frameFull += totalBytes;
+          surface.present = s.present;
+          stats.uploads++;
+          Atomics.store(w32, (at + S_UPLOADED) / 4, s.present);
+          ringBell();
+        }
       }
+      if (surface.seq !== seqFast) {
+        dirtyScene = true;
+        surface.seq = seqFast;
+      }
+      surface.lastSlot = s;
       s.surface = surface;
       s.desktop = shellVersion ? s.desktopRaw : 1;	// (1-based; 0 on all desktops)
       s.shellFlags = shellVersion ? s.shellRaw : 0;	// (1 above, 2 below, 4 shaded, 8 skip taskbar, 16 skip switcher, ...)
@@ -870,98 +969,122 @@
     stats.lastFrameRects = frameRects;
     stats.windows = windows.length;
 
-    // Draw: the frame buffer at the bottom (surface 0), then the windows in their order.
-    gl.clearColor(0.11, 0.17, 0.21, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    // (plasmashell's desktop, a layer surface of the background layer, covers the screen: no wallpaper of ours
-    // under it; until it is there, ours)
-    if (!(nativeShell && windows.some((s) => s.kind === KIND_LAYER && s.layer === 0 && !(s.flags & F_MINIMIZED)))) {
-      drawWallpaper();
-    }
-    if (showConsole && fb && fb.pixels + fb.height * fb.stride <= buffer.byteLength) {
-      if (!consoleSurface.texture || consoleSurface.w !== fb.width || consoleSurface.h !== fb.height) {
-        if (consoleSurface.texture) {
-          gl.deleteTexture(consoleSurface.texture);
-        }
-        consoleSurface.texture = newTexture(fb.width, fb.height);
-        consoleSurface.w = fb.width;
-        consoleSurface.h = fb.height;
+    if (dirtyScene) {
+      glDrawnOnce = true;
+      lastFocusRendered = focusNow;
+      lastDesktopRendered = desktopNow;
+      lastAppsSerialRendered = appsSerialNow;
+      lastKbdStatusRendered = kbdStatusNow;
+      stats.renders++;
+      restoreState();
+      const hasBgLayer = nativeShell && windows.some((s) => s.kind === KIND_LAYER && s.layer === 0 && !(s.flags & F_MINIMIZED));
+      if (!hasBgLayer) {
+        // Draw: the frame buffer at the bottom (surface 0), then the windows in their order.
+        gl.clearColor(0.11, 0.17, 0.21, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        drawWallpaper();
       }
-      gl.bindTexture(gl.TEXTURE_2D, consoleSurface.texture);
-      stats.consoleBytes += upload(buffer, fb.pixels, fb.stride, 0, 0, fb.width, fb.height);
-      gl.uniform1i(uniforms.swizzle, 0);	// (the kernel's buffer is R, G, B, X)
-      gl.uniform1i(uniforms.flip, 0);
-      gl.uniform1i(uniforms.opaque, 1);
-      // Letterboxed: as big as fits, in the middle, its own shape kept.
-      const k = Math.min(screenNow[0] / fb.width, screenNow[1] / fb.height);
-      gl.uniform4f(uniforms.rect, (screenNow[0] - fb.width * k) / 2, (screenNow[1] - fb.height * k) / 2, fb.width * k, fb.height * k);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    }
-    windows.sort((a, b) => a.z - b.z);
-    const byId = new Map();
-    for (const s of windows) {
-      byId.set(s.id, s);
-    }
-    fxBegin(windows, now);
-    for (const s of windows) {
-      const top = topOf(s, byId), f = top ? fx.cur.get(top.id) : null;
-      if (hiddenBy(s, byId) && !(f && f.show)) {
-        if (Atomics.exchange(w32, (s.at + S_SHOWN) / 4, s.present) !== s.present) {	// (a minimized window is not waited for)
+      if (showConsole && fb && fb.pixels + fb.height * fb.stride <= buffer.byteLength) {
+        if (!consoleSurface.texture || consoleSurface.w !== fb.width || consoleSurface.h !== fb.height) {
+          if (consoleSurface.texture) {
+            gl.deleteTexture(consoleSurface.texture);
+          }
+          consoleSurface.texture = newTexture(fb.width, fb.height);
+          consoleSurface.w = fb.width;
+          consoleSurface.h = fb.height;
+        }
+        gl.bindTexture(gl.TEXTURE_2D, consoleSurface.texture);
+        stats.consoleBytes += upload(buffer, fb.pixels, fb.stride, 0, 0, fb.width, fb.height);
+        gl.uniform1i(uniforms.swizzle, 0);	// (the kernel's buffer is R, G, B, X)
+        gl.uniform1i(uniforms.flip, 0);
+        gl.uniform1i(uniforms.opaque, 1);
+        // Letterboxed: as big as fits, in the middle, its own shape kept.
+        const k = Math.min(screenNow[0] / fb.width, screenNow[1] / fb.height);
+        gl.uniform4f(uniforms.rect, (screenNow[0] - fb.width * k) / 2, (screenNow[1] - fb.height * k) / 2, fb.width * k, fb.height * k);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      windows.sort((a, b) => a.z - b.z);
+      const byId = new Map();
+      for (const s of windows) {
+        byId.set(s.id, s);
+      }
+      fxBegin(windows, now);
+      let lastSwizzle = -1, lastFlip = -1, lastOpaque = -1;
+      for (const s of windows) {
+        const top = topOf(s, byId), f = top ? fx.cur.get(top.id) : null;
+        if (hiddenBy(s, byId) && !(f && f.show)) {
+          if (Atomics.exchange(w32, (s.at + S_SHOWN) / 4, s.present) !== s.present) {	// (a minimized window is not waited for)
+            ringBell();
+          }
+          s.sx = s.x;
+          s.sy = s.y;
+          continue;
+        }
+        let x = s.x, y = s.y;
+        if (s.kind === KIND_SUBSURFACE) {
+          // Relative to the parent (and its parent, ...).
+          for (let p = byId.get(s.parent); p; p = p.kind === KIND_SUBSURFACE ? byId.get(p.parent) : null) {
+            x += p.x;
+            y += p.y;
+          }
+        }
+        s.sx = x;
+        s.sy = y;
+        const g = s.surface.gpu;
+        gl.bindTexture(gl.TEXTURE_2D, g ? g.texture : s.surface.texture);
+        // (formats 3, 4 and the GPU's RGBA textures are R, G, B, A; wl_shm's and the GPU's BGRA ones B, G, R, A)
+        const swiz = g ? (g.bgra ? 1 : 0) : s.format === FORMAT_ABGR8888 || s.format === FORMAT_XBGR8888 ? 0 : 1;
+        if (swiz !== lastSwizzle) {
+          lastSwizzle = swiz;
+          gl.uniform1i(uniforms.swizzle, swiz);
+        }
+        const flip = g && g.flipY ? 1 : 0;
+        if (flip !== lastFlip) {
+          lastFlip = flip;
+          gl.uniform1i(uniforms.flip, flip);
+        }
+        const opaque = s.format === FORMAT_XRGB8888 || s.format === FORMAT_XBGR8888 || !!g;
+        const opq = opaque ? 1 : 0;
+        if (opq !== lastOpaque) {
+          lastOpaque = opq;
+          gl.uniform1i(uniforms.opaque, opq);
+        }
+        const r = f ? fxRect(f, x, y, s.w, s.h) : null;
+        if (r) {
+          gl.uniform1f(uniforms.fade, f.alpha);
+          gl.uniform4f(uniforms.rect, r[0], r[1], r[2], r[3]);
+        } else {
+          gl.uniform4f(uniforms.rect, x, y, s.w, s.h);
+        }
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        if (r) {
+          gl.uniform1f(uniforms.fade, 1);
+        }
+        if (flip) {
+          lastFlip = 0;
+          gl.uniform1i(uniforms.flip, 0);	// (the ghosts and the chrome are drawn the right way up)
+        }
+        // (what a closing animation starts from, should the slot go)
+        const tr = top ? geometryRect(top) : [x, y, s.w, s.h];
+        s.surface.last = { rect: [x, y, s.w, s.h], center: [tr[0] + tr[2] / 2, tr[1] + tr[3] / 2], top: s.kind === KIND_TOPLEVEL, kind: s.kind,
+                           opaque, when: now };
+        // (a GPU window from a Worker shows the frame it has, which may be older than the slot's)
+        const shown = g && g.present ? g.present : s.present;
+        if (Atomics.exchange(w32, (s.at + S_SHOWN) / 4, shown) !== shown) {
           ringBell();
         }
-        s.sx = s.x;
-        s.sy = s.y;
-        continue;
       }
-      let x = s.x, y = s.y;
-      if (s.kind === KIND_SUBSURFACE) {
-        // Relative to the parent (and its parent, ...).
-        for (let p = byId.get(s.parent); p; p = p.kind === KIND_SUBSURFACE ? byId.get(p.parent) : null) {
-          x += p.x;
-          y += p.y;
-        }
-      }
-      s.sx = x;
-      s.sy = y;
-      const g = s.surface.gpu;
-      gl.bindTexture(gl.TEXTURE_2D, g ? g.texture : s.surface.texture);
-      // (formats 3, 4 and the GPU's RGBA textures are R, G, B, A; wl_shm's and the GPU's BGRA ones B, G, R, A)
-      gl.uniform1i(uniforms.swizzle, g ? (g.bgra ? 1 : 0) : s.format === FORMAT_ABGR8888 || s.format === FORMAT_XBGR8888 ? 0 : 1);
-      gl.uniform1i(uniforms.flip, g && g.flipY ? 1 : 0);
-      const opaque = s.format === FORMAT_XRGB8888 || s.format === FORMAT_XBGR8888 || !!g;
-      gl.uniform1i(uniforms.opaque, opaque ? 1 : 0);
-      const r = f ? fxRect(f, x, y, s.w, s.h) : null;
-      if (r) {
-        gl.uniform1f(uniforms.fade, f.alpha);
-        gl.uniform4f(uniforms.rect, r[0], r[1], r[2], r[3]);
-      } else {
-        gl.uniform4f(uniforms.rect, x, y, s.w, s.h);
-      }
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      if (r) {
-        gl.uniform1f(uniforms.fade, 1);
-      }
-      if (g && g.flipY) {
-        gl.uniform1i(uniforms.flip, 0);	// (the ghosts and the chrome are drawn the right way up)
-      }
-      // (what a closing animation starts from, should the slot go)
-      const tr = top ? geometryRect(top) : [x, y, s.w, s.h];
-      s.surface.last = { rect: [x, y, s.w, s.h], center: [tr[0] + tr[2] / 2, tr[1] + tr[3] / 2], top: s.kind === KIND_TOPLEVEL, kind: s.kind,
-                         opaque, when: now };
-      // (a GPU window from a Worker shows the frame it has, which may be older than the slot's)
-      const shown = g && g.present ? g.present : s.present;
-      if (Atomics.exchange(w32, (s.at + S_SHOWN) / 4, shown) !== shown) {
-        ringBell();
-      }
+      drawGhosts(now);
+      lastWindows = windows;
+      chromeFrame(windows, buffer, t, v, byId);
+      embedFrame(windows, buffer, t, v);
+      fxFrames(now);
+      barFrame(v, t);
+      panelFrame(v, t);
+    } else {
+      stats.skippedFrames++;
     }
-    drawGhosts(now);
-    lastWindows = windows;
-    chromeFrame(windows, buffer, t, v);
-    embedFrame(windows, buffer, t, v);
-    fxFrames(now);
-    trackFocus(v.getUint32(t + H_FOCUS, true));
-    barFrame(v, t);
-    panelFrame(v, t);
+    trackFocus(focusNow);
     cursorFrame(v, buffer, t);
     clipboardFrame(v, w32, buffer, t);
     imeFrame(v, w32, buffer, t);
@@ -1259,10 +1382,12 @@
     pendingOrders.push({ op, id, a, b, c, d });
   };
   const flushOrders = (v, w32, t) => {
+    let flushed = 0;
     while (pendingOrders.length) {
-      const head = v.getUint32(t + H_ORDER_HEAD, true), tail = v.getUint32(t + H_ORDER_TAIL, true);
+      const head = v.getUint32(t + H_ORDER_HEAD, true);
+      const tail = Atomics.load(w32, (t + H_ORDER_TAIL) >> 2) >>> 0;
       if (((head - tail) >>> 0) >= ORDERS) {
-        return;	// (the server has not read the ring yet: the rest next frame)
+        break;	// (the server has not read the ring yet: the rest next frame)
       }
       const o = pendingOrders.shift();
       const at = t + H_ORDERS + (head % ORDERS) * ORDER_SIZE;
@@ -1273,6 +1398,9 @@
       v.setInt32(at + 16, o.c, true);
       v.setInt32(at + 20, o.d || 0, true);
       Atomics.store(w32, (t + H_ORDER_HEAD) / 4, (head + 1) | 0);
+      flushed++;
+    }
+    if (flushed > 0) {
       ringBell();
     }
   };
@@ -1468,10 +1596,11 @@
         : { kind: "move", id, x0: lastPointer[0], y0: lastPointer[1], wx: f.s.sx + g[0], wy: f.s.sy + g[1], scale: screenScale(), free: true };
     },
   };
-  let lastPointer = [0, 0];
+  const lastPointer = [0, 0];
   window.addEventListener("pointermove", (event) => {
-    lastPointer = [event.clientX, event.clientY];
-  }, true);
+    lastPointer[0] = event.clientX;
+    lastPointer[1] = event.clientY;
+  }, { capture: true, passive: true });
   window.addEventListener("pointerdown", (event) => {
     if (drag && drag.free) {
       // (the window menu's Move or Resize ends with a click, which goes nowhere else)
@@ -1718,16 +1847,15 @@
     }
   };
 
-  const chromeFrame = (windows, buffer, t, v) => {
+  const chromeFrame = (windows, buffer, t, v, sharedById) => {
     if (!chromeRoot) {
       return;
     }
     const titleH = v.getUint32(t + H_TITLE_HEIGHT, true), border = v.getUint32(t + H_BORDER, true);
     const focus = v.getUint32(t + H_FOCUS, true);
     // Lay the chrome's box over #screen, at the screen's scale.
-    const sc = screen();
-    if (sc) {
-      const box = sc.getBoundingClientRect();
+    const box = getScreenBox();
+    if (box) {
       const k = box.width / screenNow[0];
       if (chromeRoot._lastW !== screenNow[0] || chromeRoot._lastH !== screenNow[1] || chromeRoot._lastK !== k) {
         chromeRoot._lastW = screenNow[0];
@@ -1742,15 +1870,15 @@
         st.transform = "scale(" + k + ")";
       }
     }
-    const byId = new Map(windows.map((s) => [s.id, s]));
-    const decorated = [], minimized = [];
+    const byId = sharedById || new Map(windows.map((s) => [s.id, s]));
+    const decorated = [];
     for (const s of windows) {
       if (s.kind !== KIND_TOPLEVEL) {
         continue;
       }
       const shown = fx.cur.get(s.id);
       if ((s.flags & F_MINIMIZED) && !(shown && shown.show)) {
-        minimized.push(s);
+        continue;
       } else if (shellVersion && s.desktop !== 0 && s.desktop !== desktopNow && !(shown && shown.show)) {
         continue;	// (on another desktop)
       } else if (s.flags & F_DECORATED) {
@@ -2097,16 +2225,23 @@
       }
     }, true);
     // Where the pointer is over the screen, for the table (the server has it from the kernel; this is for others).
+    let lastPtrX = -1, lastPtrY = -1;
     document.addEventListener("mousemove", (event) => {
       const sc = screen();
       if (!active || !tableNow || event.target !== sc) {
         return;
       }
-      const box = sc.getBoundingClientRect();
-      const w32 = new Int32Array(os.memory.buffer);
-      Atomics.store(w32, (tableNow.t + H_POINTER_X) / 4, Math.round((event.clientX - box.left) / box.width * screenNow[0]));
-      Atomics.store(w32, (tableNow.t + H_POINTER_Y) / 4, Math.round((event.clientY - box.top) / box.height * screenNow[1]));
-    });
+      const box = getScreenBox();
+      if (!box || !box.width || !box.height) return;
+      const px = Math.round((event.clientX - box.left) / box.width * screenNow[0]);
+      const py = Math.round((event.clientY - box.top) / box.height * screenNow[1]);
+      if (px === lastPtrX && py === lastPtrY) return;
+      lastPtrX = px;
+      lastPtrY = py;
+      const w32 = tableNow.w32;
+      Atomics.store(w32, (tableNow.t + H_POINTER_X) / 4, px);
+      Atomics.store(w32, (tableNow.t + H_POINTER_Y) / 4, py);
+    }, { passive: true });
   };
 
   // ---- the keyboard
@@ -2196,6 +2331,8 @@
     emit(code, true);
   };
 
+  const ARROW_DIRS = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 3, ArrowDown: 4 };
+  const TILE_KEYS = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 4, ArrowDown: 8 };
   const onKeyDown = (event) => {
     if (overview && active) {
       // The Overview has the keyboard: Escape or Meta+W end it, the rest goes to its search field (which may
@@ -2280,20 +2417,19 @@
     // Virtual desktops (KWin 6's keys; PLASMA-PROTOCOL.md section 1), when the server has them.
     const shift = phys.has("ShiftLeft") || phys.has("ShiftRight");
     const metaHeld = !!meta || phys.has("MetaLeft") || phys.has("MetaRight");
-    const arrows = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 3, ArrowDown: 4 };
     if (shellVersion && ctrl && !alt && !metaHeld && /^F[1-9]$/.test(event.code)) {
       event.preventDefault();
       swallowed.add(event.code);
       order(ORDER_SET_DESKTOP, 0, Number(event.code.slice(1)));
       return;
     }
-    if (shellVersion && ctrl && ((metaHeld && arrows[event.code]) || (alt && (event.code === "ArrowLeft" || event.code === "ArrowRight")))) {
+    if (shellVersion && ctrl && ((metaHeld && ARROW_DIRS[event.code]) || (alt && (event.code === "ArrowLeft" || event.code === "ArrowRight")))) {
       event.preventDefault();
       swallowed.add(event.code);
       if (meta) {
         meta.used = true;
       }
-      order(ORDER_DESKTOP_STEP, 0, arrows[event.code], metaHeld && shift ? 1 : 0);
+      order(ORDER_DESKTOP_STEP, 0, ARROW_DIRS[event.code], metaHeld && shift ? 1 : 0);
       return;
     }
     if (shellVersion && metaHeld && !ctrl && !alt && event.code === "KeyD") {
@@ -2317,7 +2453,6 @@
     // KWin's default keys for the active window (kwin's src/useractions.cpp): Meta+Left, Right, Up and Down
     // tile it to that half of the screen (the same key again gives it its size back), Meta+PgUp maximizes or
     // restores it, Meta+PgDown minimizes it.
-    const TILE_KEYS = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 4, ArrowDown: 8 };
     if (metaHeld && !ctrl && !alt && !shift && (TILE_KEYS[event.code] || event.code === "PageUp" || event.code === "PageDown")) {
       event.preventDefault();
       swallowed.add(event.code);
@@ -2643,18 +2778,19 @@
     }
     const state = v.getUint32(t + H_IME_STATE, true);
     if (state) {
-      const sc = screen(), box = sc.getBoundingClientRect(), stageBox = sc.parentElement.getBoundingClientRect();
-      const k = box.width / screenNow[0];
-      const x = v.getInt32(t + H_IME_X, true), y = v.getInt32(t + H_IME_Y, true), h = v.getInt32(t + H_IME_H, true);
-      const at = x + "," + y + "," + h + "," + k;
-      if (at !== ime.at) {
-        ime.at = at;
-        const a = ime.area;
-        a.style.left = (box.left - stageBox.left + x * k) + "px";
-        a.style.top = (box.top - stageBox.top + y * k) + "px";
-        a.style.fontSize = Math.max(10, Math.round(h * k * 0.8)) + "px";
-        a.style.height = Math.max(12, Math.round(h * k)) + "px";
-        a.style.lineHeight = a.style.height;
+      const box = getScreenBox(), stageBox = getStageBox();
+      if (box && stageBox) {
+        const k = box.width / screenNow[0];
+        const x = v.getInt32(t + H_IME_X, true), y = v.getInt32(t + H_IME_Y, true), h = v.getInt32(t + H_IME_H, true);
+        if (x !== ime.x || y !== ime.y || h !== ime.h || k !== ime.k) {
+          ime.x = x; ime.y = y; ime.h = h; ime.k = k;
+          const a = ime.area;
+          a.style.left = (box.left - stageBox.left + x * k) + "px";
+          a.style.top = (box.top - stageBox.top + y * k) + "px";
+          a.style.fontSize = Math.max(10, Math.round(h * k * 0.8)) + "px";
+          a.style.height = Math.max(12, Math.round(h * k)) + "px";
+          a.style.lineHeight = a.style.height;
+        }
       }
     }
     if (state !== ime.state) {
@@ -3099,7 +3235,8 @@
       if (panel.style.display !== display) {
         panel.style.display = display;
       }
-      const box = screen().getBoundingClientRect();
+      const box = getScreenBox();
+      if (!box) return;
       const k = box.width / screenNow[0];
       const geometry = [screenNow[0], screenNow[1], k.toFixed(4)].join(",");
       const model = panelModel();
@@ -3137,7 +3274,8 @@
       panel.style.display = display;
     }
     // At the bottom of the screen (placed by the screen's box: #screen's margin is not the stage's business).
-    const box = screen().getBoundingClientRect();
+    const box = getScreenBox();
+    if (!box) return;
     const k = box.width / screenNow[0];
     const top = Math.round(box.height - PANEL_HEIGHT * k) + "px", width = Math.round(box.width) + "px";
     if (panel.style.top !== top || panel.style.width !== width) {
@@ -3324,19 +3462,23 @@ html.rv-desk, html.rv-desk body { background: #11111b; color-scheme: dark; }
     statusText = message;
     statusUntil = performance.now() + ms;
   };
+  let layoutsRef = null;
   const barFrame = (v, t) => {
     if (!layoutSelect) {
       return;
     }
-    const layouts = (table.layouts || []).map((l) => l.name + "\t" + l.description).join("\n");
-    if (layouts !== layoutsShown) {
-      layoutsShown = layouts;
-      layoutSelect.textContent = "";
-      for (const l of table.layouts || []) {
-        const o = document.createElement("option");
-        o.value = l.name;
-        o.textContent = l.description;
-        layoutSelect.appendChild(o);
+    if (table.layouts !== layoutsRef) {
+      layoutsRef = table.layouts;
+      const layouts = (table.layouts || []).map((l) => l.name + "\t" + l.description).join("\n");
+      if (layouts !== layoutsShown) {
+        layoutsShown = layouts;
+        layoutSelect.textContent = "";
+        for (const l of table.layouts || []) {
+          const o = document.createElement("option");
+          o.value = l.name;
+          o.textContent = l.description;
+          layoutSelect.appendChild(o);
+        }
       }
     }
     const current = text(os.memory.buffer, t + H_KBD_CURRENT).slice(0, 32);

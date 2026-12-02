@@ -889,7 +889,7 @@ const touched = (piece) => {
 const drain = () => {
   let took = false;
   for (let i = 0; i < SLOTS; i++) {
-    if (took && Atomics.load(control, REQUEST) == 1) {
+    if (Atomics.load(control, REQUEST) == 1) {
       break;
     }
     const slot = (drain_cursor + i) % SLOTS;
@@ -1338,7 +1338,7 @@ const serve = () => {
       if (drained) {
         // (A piece the fetcher brought into the files; then another look at the request words before the next.)
         idle_since = Date.now();
-        if (unsaved >= 64) {
+        if (unsaved >= 128 && (Atomics.load(control, REQUEST) != 1 || unsaved >= 256)) {
           save();
         }
         continue;
@@ -1368,8 +1368,11 @@ const serve = () => {
       if (op == OP_SHUTDOWN) {
         shutting_down = true;
         stop_pool();
-        if (data) {
-          save(true, true);
+        try {
+          if (data) {
+            save(true, true);
+          }
+        } finally {
           for (const handle of [data, map, meta]) {
             try { if (handle) handle.close(); } catch (closeErr) {
               metrics.lastError = "close: " + closeErr.message;
@@ -1378,9 +1381,9 @@ const serve = () => {
           data = null;
           map = null;
           meta = null;
+          release_lock();
+          should_exit = true;
         }
-        release_lock();
-        should_exit = true;
       } else if (op == OP_FLUSH) {
         if (unsaved) {
           save(false, true);
@@ -1451,7 +1454,7 @@ const disk_main = async (event) => {
     if (!message.keep) {
       make_fetcher();  // (the home disk's is made when it is known that it has pieces to copy)
     }
-    const manifest = await (await fetch(base + "manifest.json", { cache: "no-store" })).json();
+    const manifest = await (await fetch(base + "manifest.json", { cache: "no-cache" })).json();
     size = manifest.size;
     piece_size = manifest.piece;
     ioScratch = new Uint8Array(Math.max(piece_size, 65536));

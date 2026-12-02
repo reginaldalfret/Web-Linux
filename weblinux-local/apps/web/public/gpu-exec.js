@@ -1354,7 +1354,7 @@
             ex.blitToCanvas(t);
             const bitmap = canvas.transferToImageBitmap();
             self.postMessage({ type: "present", ctx, res, frame, serial, bitmap, w: t.w, h: t.h, grabbed: !!grabbed, bgra: !!t.bgra,
-                               blitMs: performance.now() - t0, stats: ex.stats }, [bitmap]);
+                               blitMs: performance.now() - t0 }, [bitmap]);
           };
           run(ex);
           // (the counts to the page once a second: rvGpu.stats.exec)
@@ -1384,7 +1384,7 @@
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
         const bitmap = canvas.transferToImageBitmap();
         self.postMessage({ type: "present", ctx, res, frame, serial, bitmap, w: r.w, h: r.h, grabbed: !!grabbed,
-                           blitMs: performance.now() - t0, stats: ex.stats }, [bitmap]);
+                           blitMs: performance.now() - t0 }, [bitmap]);
       };
       run(ex);
       self.postMessage({ type: "ready", renderer: renderer(gl) });
@@ -1682,14 +1682,16 @@
           t.h = m.h;
           t.present = m.frame;
           t.bgra = !!m.bgra;
-          worker.postMessage({ type: "imported", res: m.res, frame: m.frame });
+          if (stats.exec_kind === "webgpu") {
+            worker.postMessage({ type: "imported", res: m.res, frame: m.frame });
+          }
           const dt = performance.now() - t0;
           stats.imports++;
           stats.importMs += dt;
           stats.lastImportMs = dt;
           stats.maxImportMs = Math.max(stats.maxImportMs, dt);
           stats.blitMs += m.blitMs;
-          stats.exec = m.stats;
+          if (m.stats) stats.exec = m.stats;
           stats.presents++;
           if (!m.grabbed && rvGpu.onPresent) {
             rvGpu.onPresent(m.ctx, m.res, m.frame, m.serial);

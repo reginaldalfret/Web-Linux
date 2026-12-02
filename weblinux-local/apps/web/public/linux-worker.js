@@ -560,13 +560,37 @@
   let audio_where = null;
 
   /// Tell the main thread where the kernel takes the interrupts the host raises (see linux.js: raise_irq).
+  let doorbell_done = false;
   const doorbell_advertise = () => {
-    if (doorbell && !Atomics.load(doorbell, 0) && vmlinux_instance && vmlinux_instance.exports.wasm_irq_cpu_word) {
-      Atomics.store(doorbell, 0, BigInt(vmlinux_instance.exports.wasm_irq_cpu_word()));
+    if (doorbell_done) return;
+    let ok = true;
+    if (doorbell && !Atomics.load(doorbell, 0)) {
+      if (vmlinux_instance && vmlinux_instance.exports.wasm_irq_cpu_word) {
+        Atomics.store(doorbell, 0, BigInt(vmlinux_instance.exports.wasm_irq_cpu_word()));
+      } else {
+        ok = false;
+      }
     }
     // (25) And where the sound card's header is (sound/drivers/wasm_audio.c), for the page's player.
-    if (audio_where && !Atomics.load(audio_where, 0) && vmlinux_instance && vmlinux_instance.exports.wasm_audio_header) {
-      Atomics.store(audio_where, 0, BigInt(vmlinux_instance.exports.wasm_audio_header()));
+    if (audio_where && !Atomics.load(audio_where, 0)) {
+      if (vmlinux_instance && vmlinux_instance.exports.wasm_audio_header) {
+        Atomics.store(audio_where, 0, BigInt(vmlinux_instance.exports.wasm_audio_header()));
+      } else {
+        ok = false;
+      }
+    }
+    if (ok && vmlinux_instance) doorbell_done = true;
+  };
+
+  let cachedMemBuf = null;
+  let cachedMemU8 = null;
+  let cachedMemI32 = null;
+  const ensureMemViews = () => {
+    const buf = memory.buffer;
+    if (buf !== cachedMemBuf) {
+      cachedMemBuf = buf;
+      cachedMemU8 = new Uint8Array(buf);
+      cachedMemI32 = new Int32Array(buf);
     }
   };
 
@@ -678,13 +702,18 @@
     wasm_load_executable: (bin_start, bin_end, data_start, table_start) => {
       programs_loaded++;
       program_size = Number(bin_end) - Number(bin_start);
-      const program_key = share_programs ? "program:" + dl_key(Number(bin_start), program_size) : null;
+      const program_key = "program:" + dl_key(Number(bin_start), program_size);
       const meta_cache = (self.__rv_program_meta_cache ||= new Map());
-      const meta = program_key ? meta_cache.get(program_key) : null;
+      const meta = meta_cache.get(program_key) || (self.__rv_dl_meta ? self.__rv_dl_meta.get(program_key) : null);
       let cached_user_bytes = null;
       if (meta) {
         old_signal_read = meta.old_signal_read;
-        user_executable_may_cache = meta.may_cache;
+        user_executable_may_cache = meta.may_cache === null || meta.may_cache === undefined
+          ? null
+          : (typeof meta.may_cache === "boolean" ? Promise.resolve(meta.may_cache) : meta.may_cache);
+        if (!meta_cache.has(program_key)) {
+          meta_cache.set(program_key, { old_signal_read, may_cache: user_executable_may_cache });
+        }
       } else {
         // (18) Was the program linked with the musl whose __libc_handle_signal reads info_param from address 12 (the
         // code of that read: global.get 0, i64.const 4, i64.const 8, i64.add, i64.load)? Only then does the runtime
@@ -704,28 +733,29 @@
         }
         if (jit_cache && jit_cache_program) {
           cached_user_bytes = new Uint8Array(memory.buffer).slice(bin_start, bin_end);
-          user_executable_may_cache = crypto.subtle.digest("SHA-256", cached_user_bytes).then((digest) =>
-            Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("") == jit_cache_program,
-            () => false);
+          user_executable_may_cache = crypto.subtle.digest("SHA-256", cached_user_bytes).then((digest) => {
+            const ok = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("") == jit_cache_program;
+            port.postMessage({ method: "dl_meta", key: program_key, old_signal_read, may_cache: ok });
+            return ok;
+          }, () => false);
         } else {
           user_executable_may_cache = null;
+          port.postMessage({ method: "dl_meta", key: program_key, old_signal_read, may_cache: null });
         }
-        if (program_key) {
-          if (meta_cache.size >= 64) {
-            meta_cache.delete(meta_cache.keys().next().value);
-          }
-          meta_cache.set(program_key, { old_signal_read, may_cache: user_executable_may_cache });
+        if (meta_cache.size >= 64) {
+          meta_cache.delete(meta_cache.keys().next().value);
         }
+        meta_cache.set(program_key, { old_signal_read, may_cache: user_executable_may_cache });
       }
       // (27) The same program is compiled once: by content, from the modules the page has, else here and told to the page.
-      const program_have = program_key ? dl_shared.get(program_key) : undefined;
+      const program_have = share_programs ? dl_shared.get(program_key) : undefined;
       if (program_have) {
         user_executable = Promise.resolve(program_have);
         port.postMessage({ method: "dl_load", key: program_key, how: "shared", size: program_size, runner: runner_name, us: 0 });
       } else {
         const user_bytes = cached_user_bytes || new Uint8Array(memory.buffer).slice(bin_start, bin_end);
         user_executable = firefox_compile_retry_async(() => jit_program_compile(user_bytes));
-        if (program_key) {
+        if (share_programs) {
           user_executable.then((module) => {
             if (!dl_shared.has(program_key)) {
               dl_shared.set(program_key, module);
@@ -885,17 +915,19 @@
     })(),
 
     // Host callbacks by the Wasm-default random number generator.
-    wasm_random_get_bytes: (buffer, count) => {
-      if (count > 0x10000) {
-        return -1;
-      }
-
-      const data = new Uint8Array(count);
-      host_random_values(data);
-      new Uint8Array(memory.buffer).set(data, buffer);
-
-      return count;
-    },
+    wasm_random_get_bytes: (() => {
+      const randScratch = new Uint8Array(0x10000);
+      return (buffer, count) => {
+        if (count > 0x10000) {
+          return -1;
+        }
+        const data = randScratch.subarray(0, count);
+        host_random_values(data);
+        ensureMemViews();
+        cachedMemU8.set(data, buffer);
+        return count;
+      };
+    })(),
 
     // Host callbacks used by the disk (drivers/block/wasm_blk.c).
 
@@ -952,15 +984,20 @@
         return 0;
       }
       doorbell_advertise();
-      const out = new Int32Array(memory.buffer, events, max * 3);
       const written = Atomics.load(input.index, 0);
       let read = Atomics.load(input.index, 1);
+      if (read === written || max <= 0) {
+        return 0;
+      }
+      ensureMemViews();
+      const base = events >> 2;
+      const mask = input.slots - 1;
       let count = 0;
       while (count < max && read != written) {
-        const slot = (read % input.slots) * 3;
-        out[count * 3] = input.words[slot];
-        out[count * 3 + 1] = input.words[slot + 1];
-        out[count * 3 + 2] = input.words[slot + 2];
+        const slot = (read & mask) * 3;
+        cachedMemI32[base + count * 3] = input.words[slot];
+        cachedMemI32[base + count * 3 + 1] = input.words[slot + 1];
+        cachedMemI32[base + count * 3 + 2] = input.words[slot + 2];
         read = (read + 1) | 0;
         count++;
       }
@@ -972,7 +1009,8 @@
 
     /// Send one Ethernet frame: transfer the sliced buffer instead of structured-cloning it again.
     wasm_driver_net_tx: (frame, count) => {
-      const frameBytes = new Uint8Array(memory.buffer).slice(frame, frame + count);
+      ensureMemViews();
+      const frameBytes = cachedMemU8.slice(frame, frame + count);
       port.postMessage({
         method: "net_tx",
         frame: frameBytes,
@@ -990,11 +1028,12 @@
       if (read == Atomics.load(net.index, 0)) {
         return 0;
       }
-      const slot = (read % net.slots) * net.slot_size;
+      const slot = (read & (net.slots - 1)) * net.slot_size;
       const length = net.bytes[slot] | (net.bytes[slot + 1] << 8);
       const fits = length <= size;
       if (fits) {
-        new Uint8Array(memory.buffer).set(net.bytes.subarray(slot + 2, slot + 2 + length), buffer);
+        ensureMemViews();
+        cachedMemU8.set(net.bytes.subarray(slot + 2, slot + 2 + length), buffer);
       }
       Atomics.store(net.index, 1, (read + 1) | 0);
       return fits ? length : 0;
@@ -1005,14 +1044,14 @@
     wasm_driver_hvc_put: (() => {
       const hvcScratch = new Uint8Array(4096);
       return (buffer, count) => {
-        const memory_u8 = new Uint8Array(memory.buffer);
+        ensureMemViews();
         let msg;
         if (count <= hvcScratch.byteLength) {
           const view = hvcScratch.subarray(0, count);
-          view.set(memory_u8.subarray(buffer, buffer + count));
+          view.set(cachedMemU8.subarray(buffer, buffer + count));
           msg = text_decoder.decode(view);
         } else {
-          msg = text_decoder.decode(memory_u8.slice(buffer, buffer + count));
+          msg = text_decoder.decode(cachedMemU8.slice(buffer, buffer + count));
         }
 
         port.postMessage({
@@ -1031,13 +1070,16 @@
         const read = Atomics.load(console_in.index, 1);
         const waiting = (Atomics.load(console_in.index, 0) - read) | 0;
         const n = Math.max(0, Math.min(waiting, count));
+        if (n === 0) {
+          return 0;
+        }
         const at = read & (size - 1);
         const first = Math.min(n, size - at);
-        const memory_u8 = new Uint8Array(memory.buffer);
-        memory_u8.set(console_in.bytes.subarray(at, at + first), buffer);
-        memory_u8.set(console_in.bytes.subarray(0, n - first), buffer + first);
+        ensureMemViews();
+        cachedMemU8.set(console_in.bytes.subarray(at, at + first), buffer);
+        cachedMemU8.set(console_in.bytes.subarray(0, n - first), buffer + first);
         Atomics.store(console_in.index, 1, (read + n) | 0);
-        if (n > 0 && waiting >= size / 2) {
+        if (waiting >= size / 2) {
           port.postMessage({ method: "console_room" });  // (more may be waiting on the main thread)
         }
         return n;
@@ -1073,6 +1115,7 @@
       if (arch_bits == 64) {
         // Zero-allocation arity-specialized wrappers converting BigInt args to Number and Number result to BigInt.
         for (const method in host_callbacks) {
+          if (method === "wasm_cpu_clock_get_monotonic") continue;
           const original = host_callbacks[method];
           switch (original.length) {
             case 0:
@@ -1125,6 +1168,7 @@
       jit_gate = message.jit_gate ? new Int32Array(message.jit_gate) : null;
       dl_on = message.dl === true;
       dl_shared = message.dl_modules || new Map();
+      self.__rv_dl_meta = message.dl_meta || null;
       share_programs = message.share_programs === true;
       switches_main = message.switches_main === true;
       switch_ring = message.switch_ring || null;
@@ -1805,6 +1849,9 @@
           }
           if (message.dl_modules) {
             dl_shared = message.dl_modules;  // (26) what the main thread has compiled by now
+          }
+          if (message.dl_meta) {
+            self.__rv_dl_meta = message.dl_meta;
           }
           share_programs = message.share_programs === true;
           if (message.user_executable) {

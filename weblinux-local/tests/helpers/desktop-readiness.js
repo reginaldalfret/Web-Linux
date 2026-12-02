@@ -16,19 +16,73 @@ const DEFAULT_CANVAS_THRESHOLDS = {
   minNonBlackRatio: 0.05,
   minLumaStdDev: 4.0,
   minUniqueBuckets: 6,
+  // Dark-wallpaper profile (requires 2 consecutive passing frames in wait/capture loops)
+  darkMinNonBlackRatio: 0.8,
+  darkMinLumaStdDev: 2.5,
+  darkMinUniqueBuckets: 12,
+  darkConsecutiveFrames: 2,
+  // Hard floor to reject solid/flat backgrounds regardless of profile
+  solidFloorLumaStdDev: 1.5,
 };
 
 async function getHostDisplayState(page) {
   return page.evaluate(() => {
     const st = window.weblinuxAdapter?.status || {};
     const rv = window.rvDisplay;
+    const rp = window.rvPlasma;
+    const rs = window.rvSplash;
     const stats = rv?.stats || {};
     let windows = [];
+    let allSurfaces = [];
     try {
       windows = rv && typeof rv.windowList === 'function' ? rv.windowList() : [];
     } catch {
       windows = [];
     }
+    try {
+      allSurfaces = rv && typeof rv.windows === 'function' ? rv.windows() : [];
+    } catch {
+      allSurfaces = [];
+    }
+    let splashState = null;
+    try {
+      splashState = rs && typeof rs.state === 'function' ? rs.state() : null;
+    } catch {
+      splashState = null;
+    }
+    let plasmaReady = false;
+    let plasmaWallpaperReady = false;
+    try {
+      plasmaReady = Boolean(rp && typeof rp.ready === 'function' && rp.ready());
+      if (plasmaReady) {
+        const hasThemeWp = Boolean(rp.theme && rp.theme.wallpaper);
+        if (!hasThemeWp) {
+          plasmaWallpaperReady = true;
+        } else if (rv && typeof rv.screenSize === 'function' && typeof rp.wallpaper === 'function') {
+          const [w, h, s] = rv.screenSize();
+          const wp = rp.wallpaper(w * s, h * s);
+          plasmaWallpaperReady = Boolean(wp && wp.bitmap);
+        }
+      }
+    } catch {
+      plasmaReady = false;
+      plasmaWallpaperReady = false;
+    }
+
+    const nativeShell = Boolean(rv && typeof rv.nativeShell === 'function' && rv.nativeShell());
+    const hasNativeDesktopLayer = allSurfaces.some((s) => s.kind === 6 && s.layer === 0);
+    const hasNativePanelLayer = allSurfaces.some((s) => s.kind === 6 && s.layer !== 0 && s.w > 0 && s.h > 0);
+    const hasPanelDom = Boolean(document.querySelector('#rv-panel .rv-pp-layer, #rv-panel'));
+    const hasPlasmaDesktopWindow =
+      windows.some((w) => /plasmashell|Desktop/i.test(`${w.app || ''} ${w.title || ''}`)) ||
+      allSurfaces.some(
+        (s) =>
+          (s.kind === 6 && s.layer === 0) ||
+          (s.kind === 1 && (s.role === 1 || /^Desktop @/i.test(s.title || '')))
+      );
+    const splashStages = Array.isArray(splashState?.stages) ? splashState.stages : [];
+
+    const hasToplevelPanel = windows.some((w) => /^Plasma$/i.test((w.title || '').trim()) && /plasmashell/i.test(w.app || ''));
     return {
       adapterState: st.state || null,
       shellReady: Boolean(st.shellReady),
@@ -36,7 +90,7 @@ async function getHostDisplayState(page) {
       error: st.error || null,
       rvDisplayPresent: Boolean(rv),
       rvDisplayActive: Boolean(rv && typeof rv.active === 'function' && rv.active()),
-      nativeShell: Boolean(rv && typeof rv.nativeShell === 'function' && rv.nativeShell()),
+      nativeShell,
       frames: Number(stats.frames || 0),
       windowCount: windows.length,
       windows: windows.map((w) => ({
@@ -44,6 +98,17 @@ async function getHostDisplayState(page) {
         title: w.title || '',
         app: w.app || '',
       })),
+      hasNativeDesktopLayer,
+      hasNativePanelLayer,
+      hasPanelDom,
+      hasPlasmaDesktopWindow,
+      panelReady: nativeShell ? (hasNativePanelLayer || hasToplevelPanel) : hasPanelDom,
+      plasmaReady,
+      plasmaWallpaperReady,
+      splashShown: Boolean(splashState?.shown),
+      splashFinished: Boolean(splashState?.finished),
+      splashStages,
+      splashReady: splashStages.includes('ready'),
     };
   });
 }
@@ -109,10 +174,20 @@ async function evaluateCanvasFrame(page, thresholds = {}) {
     const lumaStdDev = Math.sqrt(variance);
     const uniqueBuckets = buckets.size;
 
-    const isRendered =
+    const notBlackOrSolid =
       nonBlackRatio >= t.minNonBlackRatio &&
-      lumaStdDev >= t.minLumaStdDev &&
-      uniqueBuckets >= t.minUniqueBuckets;
+      uniqueBuckets >= t.minUniqueBuckets &&
+      lumaStdDev >= (t.solidFloorLumaStdDev ?? 1.5);
+
+    const isStandardRendered = notBlackOrSolid && lumaStdDev >= t.minLumaStdDev;
+    const isDarkWallpaperCandidate =
+      notBlackOrSolid &&
+      nonBlackRatio >= (t.darkMinNonBlackRatio ?? 0.8) &&
+      uniqueBuckets >= (t.darkMinUniqueBuckets ?? 12) &&
+      lumaStdDev >= (t.darkMinLumaStdDev ?? 2.5);
+
+    const isRendered =
+      isStandardRendered || (Boolean(t.allowDarkSingleFrame) && isDarkWallpaperCandidate);
 
     return {
       ok: true,
@@ -122,6 +197,8 @@ async function evaluateCanvasFrame(page, thresholds = {}) {
       lumaMean: Number(lumaMean.toFixed(2)),
       lumaStdDev: Number(lumaStdDev.toFixed(2)),
       uniqueBuckets,
+      isStandardRendered,
+      isDarkWallpaperCandidate,
       isRendered,
     };
   }, cfg);
@@ -212,6 +289,40 @@ async function probeGuestCompositor(page, { runGuest, timeoutMs = 15000 } = {}) 
   return { raw, ...parseKeyValueOutput(raw) };
 }
 
+const MILESTONE_NAMES = [
+  'guestStarted',
+  'waylandReady',
+  'compositorReady',
+  'firstRenderedFrame',
+  'wallpaperVisible',
+  'plasmaShellReady',
+  'panelReady',
+  'desktopInteractive',
+  'konsoleReady',
+  'desktopUsable',
+];
+
+function createMilestoneTracker(startMs) {
+  const milestones = {};
+  for (const name of MILESTONE_NAMES) {
+    milestones[name] = { reached: false, elapsedMs: null };
+  }
+  const mark = (name, condition) => {
+    if (condition && !milestones[name].reached) {
+      milestones[name] = { reached: true, elapsedMs: Date.now() - startMs };
+    }
+  };
+  const summary = () => {
+    const missing = MILESTONE_NAMES.filter((n) => !milestones[n].reached);
+    return {
+      reachedCount: MILESTONE_NAMES.length - missing.length,
+      total: MILESTONE_NAMES.length,
+      missing,
+    };
+  };
+  return { milestones, mark, summary };
+}
+
 /**
  * Wait until the KDE Wayland compositor + plasmashell + non-black canvas frame are ready.
  */
@@ -227,6 +338,9 @@ async function waitForDesktopReady(page, opts = {}) {
   } = opts;
 
   const start = Date.now();
+  const tracker = createMilestoneTracker(start);
+  const darkReq = canvasThresholds.darkConsecutiveFrames ?? 2;
+  let consecutiveDarkFrames = 0;
   let lastHost = null;
   let lastGuest = null;
   let lastCanvas = null;
@@ -245,45 +359,128 @@ async function waitForDesktopReady(page, opts = {}) {
       lastHost.frames > 0 &&
       (!requireNativeShell || lastHost.nativeShell);
 
+    let canvasAccepted = false;
     if (hostOk) {
       lastCanvas = await evaluateCanvasFrame(page, canvasThresholds);
-      if (lastCanvas.isRendered) {
-        if (!requireGuestProbe) {
-          return {
-            ready: true,
-            elapsedMs: Date.now() - start,
-            attempts: attempt,
-            host: lastHost,
-            guest: { skipped: true },
-            canvas: lastCanvas,
-          };
-        }
-        try {
-          lastGuest = await probeGuestCompositor(page, { runGuest, timeoutMs: 15000 });
-        } catch (err) {
-          lastGuest = { error: err.message, COMPOSITOR_READY: '0' };
-        }
-        const hasPlasmaDesktopWindow = Array.isArray(lastHost.windows) && lastHost.windows.some((w) => /plasmashell|Desktop/i.test(`${w.app || ''} ${w.title || ''}`));
-        const looksLikeDesktopNotSplash = hasPlasmaDesktopWindow || (lastCanvas.uniqueBuckets >= 80 && lastCanvas.lumaMean >= 45) || (Date.now() - start >= 75000);
-        if ((lastGuest.COMPOSITOR_READY === '1' || lastHost.frames >= 30) && lastCanvas.isRendered && looksLikeDesktopNotSplash) {
-          return {
-            ready: true,
-            elapsedMs: Date.now() - start,
-            attempts: attempt,
-            host: lastHost,
-            guest: lastGuest,
-            canvas: lastCanvas,
-          };
-        }
+      consecutiveDarkFrames = lastCanvas.isDarkWallpaperCandidate ? consecutiveDarkFrames + 1 : 0;
+      canvasAccepted = Boolean(
+        lastCanvas.isStandardRendered ||
+          (lastCanvas.isDarkWallpaperCandidate && consecutiveDarkFrames >= darkReq)
+      );
+      if (canvasAccepted && !lastCanvas.isRendered) {
+        lastCanvas = { ...lastCanvas, isRendered: true };
       }
+    }
+
+    if (requireGuestProbe && hostOk && canvasAccepted && lastHost.panelReady && (!lastHost.splashShown || lastHost.splashFinished || lastHost.splashReady)) {
+      try {
+        lastGuest = await probeGuestCompositor(page, { runGuest, timeoutMs: 30000 });
+      } catch (err) {
+        lastGuest = { error: err.message, COMPOSITOR_READY: '0' };
+      }
+    }
+
+    tracker.mark(
+      'guestStarted',
+      Boolean(
+        (lastHost.adapterState && lastHost.adapterState !== 'idle' && lastHost.adapterState !== 'stopped') ||
+          lastHost.shellReady ||
+          lastHost.waylandActive ||
+          (lastGuest && !lastGuest.error && !lastGuest.skipped)
+      )
+    );
+    tracker.mark('waylandReady', Boolean(lastHost.waylandActive || lastGuest?.WAYLAND_SOCKET_OK === '1'));
+    tracker.mark(
+      'compositorReady',
+      Boolean(
+        lastHost.rvDisplayActive &&
+          lastHost.frames > 0 &&
+          (!requireGuestProbe || lastGuest?.COMPOSITOR_OK === '1' || lastHost.frames >= 30)
+      )
+    );
+    tracker.mark('firstRenderedFrame', Boolean(lastHost.frames > 0 && canvasAccepted));
+    tracker.mark(
+      'wallpaperVisible',
+      Boolean(
+        tracker.milestones.firstRenderedFrame.reached &&
+          (lastHost.hasNativeDesktopLayer ||
+            lastHost.plasmaWallpaperReady ||
+            lastHost.splashStages.includes('desktop') ||
+            lastHost.splashReady)
+      )
+    );
+    const splashDone = lastHost.splashReady || (lastHost.splashFinished && lastHost.hasNativeDesktopLayer && lastHost.hasNativePanelLayer);
+    tracker.mark(
+      'plasmaShellReady',
+      Boolean(
+        requireGuestProbe
+          ? (lastGuest?.PLASMASHELL_OK === '1' &&
+              lastGuest?.DBUS_PLASMASHELL_OK === '1' &&
+              lastGuest?.KSPLASH_ACTIVE !== '1') ||
+              (splashDone && lastHost.hasPlasmaDesktopWindow)
+          : splashDone || lastHost.hasPlasmaDesktopWindow || lastHost.hasNativeDesktopLayer
+      )
+    );
+    tracker.mark('panelReady', Boolean(lastHost.waylandActive && lastHost.rvDisplayActive && lastHost.panelReady));
+    tracker.mark(
+      'desktopInteractive',
+      Boolean(
+        tracker.milestones.compositorReady.reached &&
+          tracker.milestones.firstRenderedFrame.reached &&
+          tracker.milestones.plasmaShellReady.reached &&
+          tracker.milestones.panelReady.reached &&
+          (!lastHost.splashShown || splashDone)
+      )
+    );
+    tracker.mark(
+      'konsoleReady',
+      Boolean(
+        Array.isArray(lastHost.windows) &&
+          lastHost.windows.some((w) => /konsole/i.test(`${w.app || ''} ${w.title || ''}`))
+      )
+    );
+
+    const ksplashActive =
+      lastGuest?.KSPLASH_ACTIVE === '1' ||
+      (lastHost.splashShown && !lastHost.splashReady && !lastHost.splashFinished);
+    const looksLikeDesktopNotSplash =
+      !ksplashActive &&
+      (lastHost.hasPlasmaDesktopWindow ||
+        (splashDone && lastHost.panelReady) ||
+        (lastCanvas?.uniqueBuckets >= 80 && lastCanvas?.lumaMean >= 45) ||
+        Date.now() - start >= 75000);
+
+    tracker.mark(
+      'desktopUsable',
+      tracker.milestones.waylandReady.reached &&
+        tracker.milestones.compositorReady.reached &&
+        tracker.milestones.firstRenderedFrame.reached &&
+        tracker.milestones.wallpaperVisible.reached &&
+        tracker.milestones.plasmaShellReady.reached &&
+        tracker.milestones.panelReady.reached &&
+        tracker.milestones.desktopInteractive.reached &&
+        looksLikeDesktopNotSplash
+    );
+
+    if (tracker.milestones.desktopUsable.reached) {
+      return {
+        ready: true,
+        elapsedMs: Date.now() - start,
+        attempts: attempt,
+        host: lastHost,
+        guest: requireGuestProbe ? lastGuest : { skipped: true },
+        canvas: lastCanvas,
+        milestones: tracker.milestones,
+        milestoneSummary: tracker.summary(),
+      };
     }
 
     if (attempt % 4 === 1) {
       logger(
         `[desktop-readiness] waiting (${Math.round((Date.now() - start) / 1000)}s): ` +
           `waylandActive=${lastHost.waylandActive} rvActive=${lastHost.rvDisplayActive} ` +
-          `frames=${lastHost.frames} rendered=${Boolean(lastCanvas?.isRendered)} ` +
-          `guestReady=${lastGuest?.COMPOSITOR_READY ?? 'pending'}`
+          `frames=${lastHost.frames} rendered=${canvasAccepted} panel=${lastHost.panelReady} ` +
+          `splashReady=${lastHost.splashReady} guestReady=${lastGuest?.COMPOSITOR_READY ?? 'pending'}`
       );
     }
     await page.waitForTimeout(pollIntervalMs);
@@ -291,7 +488,7 @@ async function waitForDesktopReady(page, opts = {}) {
 
   throw new Error(
     `Timed out after ${timeoutMs}ms waiting for KDE compositor readiness. ` +
-      `host=${JSON.stringify(lastHost)} guest=${JSON.stringify(lastGuest)} canvas=${JSON.stringify(lastCanvas)}`
+      `host=${JSON.stringify(lastHost)} guest=${JSON.stringify(lastGuest)} canvas=${JSON.stringify(lastCanvas)} milestones=${JSON.stringify(tracker.milestones)}`
   );
 }
 
@@ -300,19 +497,37 @@ async function waitForDesktopReady(page, opts = {}) {
  * to appear in rvDisplay.windowList() and advance rendered frame count.
  */
 async function waitForGuestWindow(page, appPattern, opts = {}) {
-  const { timeoutMs = 45000, pollIntervalMs = 1500, minFrameAdvance = 1 } = opts;
+  const {
+    timeoutMs = 45000,
+    pollIntervalMs = 1500,
+    minFrameAdvance = 1,
+    canvasThresholds = DEFAULT_CANVAS_THRESHOLDS,
+  } = opts;
   const start = Date.now();
   const initialHost = await getHostDisplayState(page);
   const baseFrames = initialHost.frames;
   const re = appPattern instanceof RegExp ? appPattern : new RegExp(String(appPattern), 'i');
+  const darkReq = canvasThresholds.darkConsecutiveFrames ?? 2;
+  let consecutiveDarkFrames = 0;
 
   while (Date.now() - start < timeoutMs) {
     const host = await getHostDisplayState(page);
     const matched = host.windows.find((w) => re.test(w.app) || re.test(w.title));
     if (matched && host.frames >= baseFrames + minFrameAdvance) {
-      const canvas = await evaluateCanvasFrame(page);
-      if (canvas.isRendered) {
-        return { found: true, window: matched, elapsedMs: Date.now() - start, host, canvas };
+      const canvas = await evaluateCanvasFrame(page, canvasThresholds);
+      consecutiveDarkFrames = canvas.isDarkWallpaperCandidate ? consecutiveDarkFrames + 1 : 0;
+      const accepted = Boolean(
+        canvas.isStandardRendered ||
+          (canvas.isDarkWallpaperCandidate && consecutiveDarkFrames >= darkReq)
+      );
+      if (accepted) {
+        return {
+          found: true,
+          window: matched,
+          elapsedMs: Date.now() - start,
+          host,
+          canvas: canvas.isRendered ? canvas : { ...canvas, isRendered: true },
+        };
       }
     }
     await page.waitForTimeout(pollIntervalMs);
@@ -335,11 +550,21 @@ async function captureVerifiedScreenshot(page, outPath, opts = {}) {
 
   const start = Date.now();
   let lastCanvas = null;
+  const darkReq = canvasThresholds.darkConsecutiveFrames ?? 2;
+  let consecutiveDarkFrames = 0;
 
   if (requireCanvas) {
     while (Date.now() - start < timeoutMs) {
       lastCanvas = await evaluateCanvasFrame(page, canvasThresholds);
-      if (lastCanvas.isRendered) break;
+      consecutiveDarkFrames = lastCanvas.isDarkWallpaperCandidate ? consecutiveDarkFrames + 1 : 0;
+      const accepted = Boolean(
+        lastCanvas.isStandardRendered ||
+          (lastCanvas.isDarkWallpaperCandidate && consecutiveDarkFrames >= darkReq)
+      );
+      if (accepted) {
+        if (!lastCanvas.isRendered) lastCanvas = { ...lastCanvas, isRendered: true };
+        break;
+      }
       await page.waitForTimeout(pollIntervalMs);
     }
     if (!lastCanvas?.isRendered) {
@@ -370,6 +595,8 @@ async function captureVerifiedScreenshot(page, outPath, opts = {}) {
 
 module.exports = {
   DEFAULT_CANVAS_THRESHOLDS,
+  MILESTONE_NAMES,
+  createMilestoneTracker,
   getHostDisplayState,
   evaluateCanvasFrame,
   probeGuestCompositor,

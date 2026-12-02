@@ -175,8 +175,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
     let totalBytes = assets.reduce((acc, a) => acc + a.expectedSize, 0);
     let loadedBytes = 0;
 
-    for (let i = 0; i < assets.length; i++) {
-      const asset = assets[i];
+    await Promise.all(assets.map(async (asset, i) => {
       this.log(`[Asset Pipeline] Downloading ${asset.name} (${Math.round(asset.expectedSize / 1024 / 1024 * 10) / 10} MiB)...`);
 
       const res = await fetch(asset.path);
@@ -257,7 +256,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
       } else if (asset.id === 'initrd') {
         this.cachedInitrdBuffer = buffer;
       }
-    }
+    }));
 
     this.updateStatus({ state: 'ready' });
   }
@@ -430,12 +429,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           const m = event.data;
           if (m && m.type === 'table') {
             this.log(`[Wayland Compositor] Window server active at 0x${m.address.toString(16)} (PID ${m.pid}) [${m.width}x${m.height}]`);
-            this.updateStatus({ waylandActive: true, state: 'desktop_ready' });
-            setTimeout(() => {
-              if (this.status.state === 'desktop_ready') {
-                this.updateStatus({ state: 'running' });
-              }
-            }, 300);
+            this.updateStatus({ waylandActive: true, state: 'running' });
           }
         };
       }
@@ -451,8 +445,8 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         }
         this.log(data);
 
-        // Check for shell prompt
-        if (data.includes('# ') || this.bootOutput.endsWith('# ') || data.includes('CLI ready') || data.includes('root@')) {
+        // Check for shell prompt once
+        if (!this.status.shellReady && (data.includes('# ') || this.bootOutput.endsWith('# ') || data.includes('CLI ready') || data.includes('root@'))) {
           if (this.resolveShellReady) {
             this.resolveShellReady(true);
             this.resolveShellReady = null;
@@ -463,6 +457,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
             this.updateStatus({ shellReady: true });
           }
         }
+        this.notifyCommandWaiters(data);
       };
 
       const logFn = (msg: string) => {
@@ -496,7 +491,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
         this.log(`[Runtime] Launching kernel workers...`);
         this.activeOs = await (window as any).linux(
-          `/linux-worker.js?v=${Date.now()}`,
+          `/linux-worker.js`,
           'wasm64_nommu',
           vmlinuxModule,
           bootCmdline,
@@ -526,13 +521,13 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
           this.updateStatus({ state: 'compositor_starting' });
 
-          // Provision dedicated session launcher scripts
-          await this.provisionDesktopLaunchers();
+          // Provision dedicated session launcher script for active desktop
+          await this.provisionDesktopLaunchers(options.desktop);
 
           if (options.desktop === 'alpine-kde') {
             this.log(`[Desktop Launcher] Executing verified Alpine 3.24.4 KDE Plasma 6 session script: /usr/local/bin/alpine-kde-session`);
-            const launchRes = await this.runCommand(`alpine-kde /usr/local/bin/alpine-kde-session`, 45000);
-            if (launchRes.exitCode !== 0) {
+            const launchRes = await this.runCommand(`alpine-kde /usr/local/bin/alpine-kde-session`, 75000);
+            if (launchRes.exitCode !== 0 && !(launchRes.timedOut && this.status.waylandActive)) {
               const errSummary = (launchRes.stderr || launchRes.stdout || 'Alpine KDE launcher returned non-zero exit code').trim();
               this.log(`[Desktop Launcher Error] ${errSummary}`);
               this.updateStatus({
@@ -544,7 +539,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           } else if (options.desktop === 'fedora-kde') {
             this.log(`[Desktop Launcher] Executing verified Fedora 45 KDE Plasma 6 session script: /usr/local/bin/fedora-kde-session`);
             const launchRes = await this.runCommand(`fedora-kde /usr/local/bin/fedora-kde-session`, 45000);
-            if (launchRes.exitCode !== 0) {
+            if (launchRes.exitCode !== 0 && !(launchRes.timedOut && this.status.waylandActive)) {
               const errSummary = (launchRes.stderr || launchRes.stdout || 'Fedora KDE launcher returned non-zero exit code').trim();
               this.log(`[Desktop Launcher Error] ${errSummary}`);
               this.updateStatus({
@@ -556,7 +551,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           } else if (options.desktop === 'opensuse-tumbleweed-kde') {
             this.log(`[Desktop Launcher] Executing verified openSUSE Tumbleweed KDE Plasma 6 session script: /usr/local/bin/opensuse-kde-session`);
             const launchRes = await this.runCommand(`opensuse-kde /usr/local/bin/opensuse-kde-session`, 45000);
-            if (launchRes.exitCode !== 0) {
+            if (launchRes.exitCode !== 0 && !(launchRes.timedOut && this.status.waylandActive)) {
               const errSummary = (launchRes.stderr || launchRes.stdout || 'openSUSE KDE launcher returned non-zero exit code').trim();
               this.log(`[Desktop Launcher Error] ${errSummary}`);
               this.updateStatus({
@@ -568,7 +563,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           } else if (options.desktop === 'arch-kde') {
             this.log(`[Desktop Launcher] Executing verified Arch KDE Plasma 6 session script: /usr/local/bin/arch-kde-session`);
             const launchRes = await this.runCommand(`arch-kde /usr/local/bin/arch-kde-session`, 45000);
-            if (launchRes.exitCode !== 0) {
+            if (launchRes.exitCode !== 0 && !(launchRes.timedOut && this.status.waylandActive)) {
               const errSummary = (launchRes.stderr || launchRes.stdout || 'Arch KDE launcher returned non-zero exit code').trim();
               this.log(`[Desktop Launcher Error] ${errSummary}`);
               this.updateStatus({
@@ -580,7 +575,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           } else if (options.desktop === 'ubuntu-kde') {
             this.log(`[Desktop Launcher] Executing verified Ubuntu KDE Plasma session script: /usr/local/bin/ubuntu-kde-session`);
             const launchRes = await this.runCommand(`ubuntu-kde /usr/local/bin/ubuntu-kde-session`, 25000);
-            if (launchRes.exitCode !== 0) {
+            if (launchRes.exitCode !== 0 && !(launchRes.timedOut && this.status.waylandActive)) {
               const errSummary = (launchRes.stderr || launchRes.stdout || 'Ubuntu KDE launcher returned non-zero exit code').trim();
               this.log(`[Desktop Launcher Error] ${errSummary}`);
               this.updateStatus({
@@ -641,6 +636,13 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
       // For KDE Plasma 5/6: monitor compositor readiness timeout & trigger idempotent v2 branding migration
       if (isKde) {
+        if (options.desktop === 'kde-plasma' && options.autostartDesktop) {
+          this.shellReadyPromise?.then(() => {
+            if (this.activeOs) {
+              this.provisionDesktopLaunchers('kde-plasma').catch(() => {});
+            }
+          });
+        }
         setTimeout(() => {
           if (this.status.state === 'booting' && !this.status.waylandActive) {
             this.log(`[Runtime Warning] Wayland compositor not yet active after 25s; transitioning to running while compositor settles.`);
@@ -653,14 +655,20 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           options.desktop === 'opensuse-tumbleweed-kde' ? 'opensuse-kde' :
           options.desktop === 'fedora-kde' ? 'fedora-kde' :
           options.desktop === 'alpine-kde' ? 'alpine-kde' : 'debian';
+        const chrootDir =
+          options.desktop === 'ubuntu-kde' ? 'ubuntu' :
+          options.desktop === 'arch-kde' ? 'arch' :
+          options.desktop === 'opensuse-tumbleweed-kde' ? 'opensuse' :
+          options.desktop === 'fedora-kde' ? 'fedora' :
+          options.desktop === 'alpine-kde' ? 'alpine' : 'debian';
         setTimeout(() => {
           if (this.activeOs && this.status.shellReady) {
             this.runCommand(
-              `${chrootTarget} /usr/local/bin/weblinux-branding-v2-autostart`,
+              `[ -f /${chrootDir}/root/.local/state/weblinux/branding-v2-logo-wallpaper-applied ] || ${chrootTarget} /usr/local/bin/weblinux-branding-v2-autostart`,
               70000
             ).catch(() => {});
           }
-        }, 30000);
+        }, 65000);
       } else if (options.desktop === 'cli' || options.manifest.id === 'ubuntu') {
         setTimeout(() => {
           if (this.status.state === 'booting' || this.status.state === 'shell_ready') {
@@ -686,64 +694,72 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
     }
   }
 
+  private commandWaiters: Set<(chunk: string) => void> = new Set();
+
+  private notifyCommandWaiters(chunk: string): void {
+    for (const waiter of this.commandWaiters) {
+      waiter(chunk);
+    }
+  }
+
   public async runCommand(command: string, timeoutMs: number = 30000): Promise<CommandResult> {
     if (!this.activeOs || !this.activeOs.key_input) {
       throw new Error('Linux runtime is not active. Cannot execute guest command.');
     }
 
     const marker = '__rc' + Math.random().toString(36).slice(2) + '_';
-    const startOffset = this.bootOutput.length;
     const pattern = new RegExp(marker + '(\\d+)');
     const began = performance.now();
+    let captured = '';
 
     this.sendInput(command + '; echo ' + marker + '$?\r');
 
     return new Promise<CommandResult>((resolve) => {
-      const timer = setInterval(() => {
-        if (!this.activeOs) {
-          clearInterval(timer);
-          this.activeIntervals.delete(timer);
-          resolve({ rc: null, ms: Math.round(performance.now() - began), out: '', exitCode: null, stdout: '', stderr: 'Runtime stopped', executionTimeMs: Math.round(performance.now() - began), timedOut: false });
+      let settled = false;
+      const finish = (match: RegExpMatchArray | null, timedOut: boolean, aborted: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutTimer);
+        this.commandWaiters.delete(onChunk);
+        const ms = Math.round(performance.now() - began);
+        if (aborted) {
+          resolve({ rc: null, ms, out: '', exitCode: null, stdout: '', stderr: 'Runtime stopped', executionTimeMs: ms, timedOut: false });
           return;
         }
-        const text = this.bootOutput.slice(startOffset);
-        const match = text.match(pattern);
-        const elapsed = performance.now() - began;
-
-        if (!match && elapsed < timeoutMs) {
-          return;
-        }
-
-        clearInterval(timer);
-        this.activeIntervals.delete(timer);
-
-        const timedOut = !match && elapsed >= timeoutMs;
-
-        // Extract command output minus the echoed command
-        let out = match ? text.slice(0, match.index) : text;
+        let out = match && match.index !== undefined ? captured.slice(0, match.index) : captured;
         out = out.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
         const newlineIdx = out.indexOf('\n');
         if (newlineIdx !== -1) {
           out = out.slice(newlineIdx + 1);
         }
         out = out.trim();
-
         const rc = match ? Number(match[1]) : (timedOut ? 124 : null);
-        const ms = Math.round(elapsed);
         const stderr = timedOut ? `Command timed out after ${timeoutMs}ms without exit code marker` : undefined;
+        resolve({ rc, ms, out, exitCode: rc, stdout: out, stderr, executionTimeMs: ms, timedOut });
+      };
 
-        resolve({
-          rc,
-          ms,
-          out,
-          exitCode: rc,
-          stdout: out,
-          stderr,
-          executionTimeMs: ms,
-          timedOut,
-        });
-      }, 25);
-      this.activeIntervals.add(timer);
+      const onChunk = (chunk: string) => {
+        if (!this.activeOs) {
+          finish(null, false, true);
+          return;
+        }
+        captured += chunk;
+        const match = captured.match(pattern);
+        if (match) {
+          finish(match, false, false);
+        }
+      };
+
+      const timeoutTimer = setTimeout(() => {
+        if (!this.activeOs) {
+          finish(null, false, true);
+          return;
+        }
+        const match = captured.match(pattern);
+        finish(match, !match, false);
+      }, timeoutMs);
+
+      this.commandWaiters.add(onChunk);
     });
   }
 
@@ -761,23 +777,27 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         this.uptimeTimer = null;
       }
 
+      let syncedCleanly = false;
       if (this.status.shellReady && this.activeOs && this.status.state !== 'error') {
         try {
-          await this.runCommand(
-            'killall -9 plasmashell kbuildsycoca5 kbuildsycoca6 dolphin konsole systemsettings systemsettings5 kioworker kwin_wayland dbus-daemon 2>/dev/null; sleep 0.5; sync; umount /fedora/root 2>/dev/null || mount -o remount,ro /fedora/root 2>/dev/null; umount /opensuse/root 2>/dev/null || mount -o remount,ro /opensuse/root 2>/dev/null; umount /arch/root 2>/dev/null || mount -o remount,ro /arch/root 2>/dev/null; umount /ubuntu/root 2>/dev/null || mount -o remount,ro /ubuntu/root 2>/dev/null; umount /debian/root 2>/dev/null || mount -o remount,ro /debian/root 2>/dev/null; sync',
+          const syncRes = await this.runCommand(
+            'killall -9 plasmashell kbuildsycoca5 kbuildsycoca6 dolphin konsole systemsettings systemsettings5 kioworker kwin_wayland dbus-daemon 2>/dev/null; sleep 0.2; sync; umount /fedora/root 2>/dev/null || mount -o remount,ro /fedora/root 2>/dev/null; umount /opensuse/root 2>/dev/null || mount -o remount,ro /opensuse/root 2>/dev/null; umount /arch/root 2>/dev/null || mount -o remount,ro /arch/root 2>/dev/null; umount /ubuntu/root 2>/dev/null || mount -o remount,ro /ubuntu/root 2>/dev/null; umount /debian/root 2>/dev/null || mount -o remount,ro /debian/root 2>/dev/null; sync',
             4000
           );
+          syncedCleanly = !syncRes.timedOut;
         } catch {
           // Fallback to raw key_input below
         }
       }
 
-      try {
-        if (this.activeOs && this.activeOs.key_input) {
-          this.activeOs.key_input('sync\r');
+      if (!syncedCleanly) {
+        try {
+          if (this.activeOs && this.activeOs.key_input) {
+            this.activeOs.key_input('sync\r');
+          }
+        } catch {
+          // Ignore
         }
-      } catch {
-        // Ignore
       }
 
       if (this.displayChannel) {
@@ -786,7 +806,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
       }
 
       // Allow guest kernel sync to issue flush before coordinated OPFS shutdown
-      await new Promise(r => setTimeout(r, 1500));
+      await new Promise(r => setTimeout(r, syncedCleanly ? 150 : 1500));
 
       if (this.activeOs && typeof this.activeOs.terminate === 'function') {
         try {
@@ -834,7 +854,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
     }
   }
 
-  public async provisionDesktopLaunchers(): Promise<void> {
+  public async provisionDesktopLaunchers(targetDesktop?: string): Promise<void> {
     this.log(`[Desktop Launcher] Provisioning session entrypoint scripts into guest...`);
     const gnomeSessionScript = 
 `if [ -d /debian ]; then
@@ -1029,8 +1049,8 @@ if [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; then
     echo "plasma" > "$XDG_RUNTIME_DIR/wlserver.shell"
     WLSERVER_SHELL=plasma HOSTNODE_HOME=/run/wlserver /run/hostnode/hostnode > /root/kwin.log 2>&1 &
     i=0
-    while [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && [ $i -lt 50 ]; do
-      sleep 0.1
+    while [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && [ $i -lt 80 ]; do
+      sleep 0.05
       i=$((i + 1))
     done
   fi
@@ -1041,9 +1061,25 @@ if [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; then
   exit 1
 fi
 
+export QML_DISK_CACHE_PATH=/root/.cache/qmlcache
+export MESA_SHADER_CACHE_DIR=/root/.cache/mesa_shader_cache
+export QT_LOGGING_RULES="*.debug=false;qt.qpa.*=false"
+mkdir -p /root/.cache/qmlcache /root/.cache/mesa_shader_cache
+cat <<ENVEOF > "$XDG_RUNTIME_DIR/session.env"
+export XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR"
+export WAYLAND_DISPLAY="$WAYLAND_DISPLAY"
+export DBUS_SESSION_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
+export QT_QPA_PLATFORM="$QT_QPA_PLATFORM"
+export GALLIUM_DRIVER="$GALLIUM_DRIVER"
+export VTEST_SOCKET_NAME="$VTEST_SOCKET_NAME"
+export QML_DISK_CACHE_PATH="$QML_DISK_CACHE_PATH"
+export MESA_SHADER_CACHE_DIR="$MESA_SHADER_CACHE_DIR"
+export QT_LOGGING_RULES="$QT_LOGGING_RULES"
+ENVEOF
+command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS QT_QPA_PLATFORM GALLIUM_DRIVER VTEST_SOCKET_NAME QML_DISK_CACHE_PATH MESA_SHADER_CACHE_DIR QT_LOGGING_RULES 2>/dev/null || true
+
 echo "[Ubuntu KDE Launcher] Wayland display $WAYLAND_DISPLAY ready. Launching Plasma 5.27..." | tee -a /root/ubuntu-kde-session.log
 nohup plasmashell --no-respawn > /root/plasma-shell.log 2> /root/qt.log &
-sleep 2
 echo "[Ubuntu KDE Launcher] Plasma 5.27 session started (PID $!)." | tee -a /root/ubuntu-kde-session.log
 EOF
 chmod +x /ubuntu/usr/local/bin/ubuntu-kde-session
@@ -1087,11 +1123,48 @@ if [ -f /debian/usr/local/bin/desktop ]; then
   sed -i 's/dbus-update-activation-environment __EGL_VENDOR_LIBRARY_FILENAMES=\\/nonexistent/dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>\\/dev\\/null || true/' /debian/usr/local/bin/desktop
 fi`;
 
-    await this.runCommand(gnomeSessionScript, 5000);
-    await this.runCommand(xfceSessionScript, 5000);
-    await this.runCommand(ubuntuGnomeSessionScript, 5000);
-    await this.runCommand(ubuntuKdeSessionScript, 5000);
-    await this.runCommand(qt6VirglPatchScript, 5000);
+    if (!targetDesktop || targetDesktop === 'gnome') await this.runCommand(gnomeSessionScript, 5000);
+    if (!targetDesktop || targetDesktop === 'xfce') await this.runCommand(xfceSessionScript, 5000);
+    if (!targetDesktop || targetDesktop === 'ubuntu-gnome') await this.runCommand(ubuntuGnomeSessionScript, 5000);
+    if (!targetDesktop || targetDesktop === 'ubuntu-kde') await this.runCommand(ubuntuKdeSessionScript, 5000);
+    const activeDir =
+      targetDesktop === 'arch-kde' ? '/arch' :
+      targetDesktop === 'opensuse-tumbleweed-kde' ? '/opensuse' :
+      targetDesktop === 'fedora-kde' ? '/fedora' :
+      targetDesktop === 'alpine-kde' ? '/alpine' :
+      targetDesktop === 'kde-plasma' ? '/debian' : '';
+    if (!targetDesktop || activeDir) {
+      const scopedPatchScript =
+`D_LIST="${activeDir || '/arch /opensuse /fedora /alpine /debian'}"
+for d in $D_LIST; do
+  [ -d "$d" ] || continue
+  [ -f "$d/etc/.weblinux-virgl-v23" ] && continue
+  mkdir -p "$d/root/.config" "$d/root/.cache/qmlcache" "$d/root/.cache/mesa_shader_cache"
+  printf '[Basic Settings]\\nIndexing-Enabled=false\\n' > "$d/root/.config/baloofilerc"
+  rm -f "$d/usr/share/dbus-1/system-services/org.freedesktop.UDisks2.service" 2>/dev/null || true
+  for f in "$d/usr/local/bin/arch-kde-session" "$d/usr/local/bin/opensuse-kde-session" "$d/usr/local/bin/fedora-kde-session" "$d/usr/local/bin/alpine-kde-session"; do
+    if [ -f "$f" ]; then
+      sed -i '/export DISPLAY=:0/d' "$f"
+      sed -i 's/export NO_AT_BRIDGE=1/export NO_AT_BRIDGE=1 QT_ACCESSIBILITY=0/' "$f"
+      if ! grep -q "NO_AT_BRIDGE" "$f"; then
+        sed -i '/export QT_QPA_PLATFORM=wayland/a\\export NO_AT_BRIDGE=1 QT_ACCESSIBILITY=0 QML_DISK_CACHE_PATH=/root/.cache/qmlcache MESA_SHADER_CACHE_DIR=/root/.cache/mesa_shader_cache QT_LOGGING_RULES="*.debug=false;qt.qpa.*=false"' "$f"
+      fi
+      sed -i 's/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext LIBGL_ALWAYS_SOFTWARE=1 nohup plasmashell/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext nohup plasmashell/g' "$f"
+      sed -i 's/sleep 0\\.1/sleep 0.05/g' "$f"
+      sed -i '/^sleep 2$/d' "$f"
+      if ! grep -q "dbus-update-activation-environment" "$f"; then
+        sed -i '/export VTEST_SOCKET_NAME=/a\\  unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND QMLSCENE_DEVICE\\n  command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME QT_QPA_PLATFORM WAYLAND_DISPLAY XDG_RUNTIME_DIR NO_AT_BRIDGE QT_ACCESSIBILITY QML_DISK_CACHE_PATH MESA_SHADER_CACHE_DIR 2>/dev/null || true' "$f"
+      fi
+    fi
+  done
+  if [ "$d" != "/debian" ] && [ -f "$d/usr/local/bin/desktop" ]; then
+    sed -i 's/unset QT_QUICK_BACKEND$/unset QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE QMLSCENE_DEVICE/' "$d/usr/local/bin/desktop"
+    sed -i 's/dbus-update-activation-environment __EGL_VENDOR_LIBRARY_FILENAMES=\\/nonexistent/dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>\\/dev\\/null || true/' "$d/usr/local/bin/desktop"
+  fi
+  touch "$d/etc/.weblinux-virgl-v23"
+done`;
+      await this.runCommand(scopedPatchScript, 5000);
+    }
     this.log(`[Desktop Launcher] Provisioned desktop session entrypoints.`);
   }
 
@@ -1292,6 +1365,14 @@ fi`;
   }
 
   private updateStatus(partial: Partial<RuntimeStatus>): void {
+    let changed = false;
+    for (const key of Object.keys(partial) as (keyof RuntimeStatus)[]) {
+      if (this.status[key] !== partial[key]) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return;
     this.status = { ...this.status, ...partial };
     for (const listener of this.stateListeners) {
       listener(this.getStatus());
@@ -1323,19 +1404,20 @@ fi`;
       '/background.js',
     ];
 
-    for (const src of scripts) {
-      if (!document.querySelector(`script[src="${src}"]`)) {
-        await new Promise<void>((resolve) => {
-          const s = document.createElement('script');
-          s.src = src;
-          s.onload = () => resolve();
-          s.onerror = (e) => {
-            console.warn(`Could not load script ${src}:`, e);
-            resolve();
-          };
-          document.head.appendChild(s);
-        });
+    await Promise.all(scripts.map((src) => {
+      if (document.querySelector(`script[src="${src}"]`)) {
+        return Promise.resolve();
       }
-    }
+      return new Promise<void>((resolve) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = () => resolve();
+        s.onerror = (e) => {
+          console.warn(`Could not load script ${src}:`, e);
+          resolve();
+        };
+        document.head.appendChild(s);
+      });
+    }));
   }
 }
