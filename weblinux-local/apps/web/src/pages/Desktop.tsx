@@ -80,7 +80,11 @@ export const Desktop: React.FC<DesktopProps> = ({
 
       const timer = setTimeout(() => {
         triggerResize();
-        const sc = document.getElementById('screen');
+        const activeEl = document.activeElement as HTMLElement | null;
+    if (activeEl && activeEl.classList && activeEl.classList.contains('rv-ime')) {
+      return;
+    }
+    const sc = document.getElementById('screen');
         if (sc) (sc as HTMLElement).focus({ preventScroll: true });
       }, 60);
 
@@ -149,6 +153,10 @@ export const Desktop: React.FC<DesktopProps> = ({
   };
 
   const handlePointerLock = () => {
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (activeEl && activeEl.classList && activeEl.classList.contains('rv-ime')) {
+      return;
+    }
     const sc = document.getElementById('screen') as HTMLCanvasElement;
     if (document.pointerLockElement) {
       document.exitPointerLock?.();

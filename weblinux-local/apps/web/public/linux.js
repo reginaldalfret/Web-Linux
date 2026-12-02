@@ -144,29 +144,60 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       lastPosY = y;
       input_event(INPUT_POSITION, x, y);
     };
+    const pressedKeys = new Set();
+    const pressedButtons = new Set();
+    const releaseHeldInput = () => {
+      if (pressedKeys.size) {
+        for (const code of pressedKeys) {
+          input_event(INPUT_KEY, code, 0);
+        }
+        pressedKeys.clear();
+      }
+      if (pressedButtons.size) {
+        for (const btn of pressedButtons) {
+          input_event(INPUT_BUTTON, btn, 0);
+        }
+        pressedButtons.clear();
+      }
+    };
+    window.addEventListener("blur", releaseHeldInput);
+    canvas.addEventListener("blur", releaseHeldInput);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) releaseHeldInput();
+    });
     canvas.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.code in key_codes) {
+        const keyCode = key_codes[event.code];
         if (!event.repeat) {  // the kernel repeats keys itself
-          input_event(INPUT_KEY, key_codes[event.code], 1);
+          pressedKeys.add(keyCode);
+          input_event(INPUT_KEY, keyCode, 1);
         }
         event.preventDefault();
       }
     });
     canvas.addEventListener("keyup", (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.code in key_codes) {
-        input_event(INPUT_KEY, key_codes[event.code], 0);
+        const keyCode = key_codes[event.code];
+        pressedKeys.delete(keyCode);
+        input_event(INPUT_KEY, keyCode, 0);
         event.preventDefault();
       }
     });
     canvas.addEventListener("mousemove", position);
     canvas.addEventListener("mousedown", (event) => {
-      canvas.focus();
+      canvas.focus({ preventScroll: true });
       position(event);
-      input_event(INPUT_BUTTON, button_codes[event.button] || 0x110, 1);
+      const btn = button_codes[event.button] || 0x110;
+      pressedButtons.add(btn);
+      input_event(INPUT_BUTTON, btn, 1);
       event.preventDefault();
     });
     canvas.addEventListener("mouseup", (event) => {
-      input_event(INPUT_BUTTON, button_codes[event.button] || 0x110, 0);
+      const btn = button_codes[event.button] || 0x110;
+      pressedButtons.delete(btn);
+      input_event(INPUT_BUTTON, btn, 0);
       event.preventDefault();
     });
     canvas.addEventListener("wheel", (event) => {
@@ -364,6 +395,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
   let doorbellMemBuf = null;
   let doorbellI64 = null;
   let doorbellI32 = null;
+  const IRQ_MASKS = Array.from({ length: 64 }, (_, i) => 1n << BigInt(i));
   const raise_irq = (irq) => {
     const at = doorbellAt || (doorbellAt = Number(Atomics.load(doorbell, 0)));
     if (at) {
@@ -373,7 +405,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
         doorbellI64 = new BigInt64Array(buffer, at, 1);
         doorbellI32 = new Int32Array(buffer, at, 1);
       }
-      const mask = 1n << BigInt(irq);
+      const mask = IRQ_MASKS[irq] ?? (1n << BigInt(irq));
       const prev = Atomics.or(doorbellI64, 0, mask);
       if ((prev & mask) === 0n) {
         Atomics.notify(doorbellI32, 0, 1);
