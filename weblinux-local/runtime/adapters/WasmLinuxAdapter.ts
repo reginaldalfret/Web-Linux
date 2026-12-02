@@ -526,7 +526,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
           if (options.desktop === 'alpine-kde') {
             this.log(`[Desktop Launcher] Executing verified Alpine 3.24.4 KDE Plasma 6 session script: /usr/local/bin/alpine-kde-session`);
-            const launchRes = await this.runCommand(`alpine-kde /usr/local/bin/alpine-kde-session`, 45000);
+            const launchRes = await this.runCommand(`alpine-kde /usr/local/bin/alpine-kde-session`, 75000);
             if (launchRes.exitCode !== 0 && !(launchRes.timedOut && this.status.waylandActive)) {
               const errSummary = (launchRes.stderr || launchRes.stdout || 'Alpine KDE launcher returned non-zero exit code').trim();
               this.log(`[Desktop Launcher Error] ${errSummary}`);
