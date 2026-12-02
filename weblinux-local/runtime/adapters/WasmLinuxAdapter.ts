@@ -1144,7 +1144,7 @@ for d in $D_LIST; do
       fi
     fi
   done
-  if [ -f "$d/usr/local/bin/desktop" ]; then
+  if [ "$d" != "/debian" ] && [ -f "$d/usr/local/bin/desktop" ]; then
     sed -i 's/unset QT_QUICK_BACKEND$/unset QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE QMLSCENE_DEVICE/' "$d/usr/local/bin/desktop"
     sed -i 's/dbus-update-activation-environment __EGL_VENDOR_LIBRARY_FILENAMES=\\/nonexistent/dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>\\/dev\\/null || true/' "$d/usr/local/bin/desktop"
   fi
