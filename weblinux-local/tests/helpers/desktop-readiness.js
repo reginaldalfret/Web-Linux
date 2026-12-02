@@ -82,6 +82,7 @@ async function getHostDisplayState(page) {
       );
     const splashStages = Array.isArray(splashState?.stages) ? splashState.stages : [];
 
+    const hasToplevelPanel = windows.some((w) => /^Plasma$/i.test((w.title || '').trim()) && /plasmashell/i.test(w.app || ''));
     return {
       adapterState: st.state || null,
       shellReady: Boolean(st.shellReady),
@@ -101,7 +102,7 @@ async function getHostDisplayState(page) {
       hasNativePanelLayer,
       hasPanelDom,
       hasPlasmaDesktopWindow,
-      panelReady: nativeShell ? hasNativePanelLayer : hasPanelDom,
+      panelReady: nativeShell ? (hasNativePanelLayer || hasToplevelPanel) : hasPanelDom,
       plasmaReady,
       plasmaWallpaperReady,
       splashShown: Boolean(splashState?.shown),
@@ -371,9 +372,9 @@ async function waitForDesktopReady(page, opts = {}) {
       }
     }
 
-    if (requireGuestProbe && hostOk && (canvasAccepted || lastHost.splashReady || attempt % 2 === 1)) {
+    if (requireGuestProbe && hostOk && canvasAccepted && lastHost.panelReady && (!lastHost.splashShown || lastHost.splashFinished || lastHost.splashReady)) {
       try {
-        lastGuest = await probeGuestCompositor(page, { runGuest, timeoutMs: 15000 });
+        lastGuest = await probeGuestCompositor(page, { runGuest, timeoutMs: 30000 });
       } catch (err) {
         lastGuest = { error: err.message, COMPOSITOR_READY: '0' };
       }
@@ -408,6 +409,7 @@ async function waitForDesktopReady(page, opts = {}) {
             lastHost.splashReady)
       )
     );
+    const splashDone = lastHost.splashReady || (lastHost.splashFinished && lastHost.hasNativeDesktopLayer && lastHost.hasNativePanelLayer);
     tracker.mark(
       'plasmaShellReady',
       Boolean(
@@ -415,11 +417,11 @@ async function waitForDesktopReady(page, opts = {}) {
           ? (lastGuest?.PLASMASHELL_OK === '1' &&
               lastGuest?.DBUS_PLASMASHELL_OK === '1' &&
               lastGuest?.KSPLASH_ACTIVE !== '1') ||
-              (lastHost.splashReady && lastHost.hasPlasmaDesktopWindow)
-          : lastHost.splashReady || lastHost.hasPlasmaDesktopWindow || lastHost.hasNativeDesktopLayer
+              (splashDone && lastHost.hasPlasmaDesktopWindow)
+          : splashDone || lastHost.hasPlasmaDesktopWindow || lastHost.hasNativeDesktopLayer
       )
     );
-    tracker.mark('panelReady', Boolean(lastHost.panelReady));
+    tracker.mark('panelReady', Boolean(lastHost.waylandActive && lastHost.rvDisplayActive && lastHost.panelReady));
     tracker.mark(
       'desktopInteractive',
       Boolean(
@@ -427,7 +429,7 @@ async function waitForDesktopReady(page, opts = {}) {
           tracker.milestones.firstRenderedFrame.reached &&
           tracker.milestones.plasmaShellReady.reached &&
           tracker.milestones.panelReady.reached &&
-          (!lastHost.splashShown || lastHost.splashReady || lastHost.splashFinished)
+          (!lastHost.splashShown || splashDone)
       )
     );
     tracker.mark(
@@ -444,7 +446,7 @@ async function waitForDesktopReady(page, opts = {}) {
     const looksLikeDesktopNotSplash =
       !ksplashActive &&
       (lastHost.hasPlasmaDesktopWindow ||
-        (lastHost.splashReady && lastHost.panelReady) ||
+        (splashDone && lastHost.panelReady) ||
         (lastCanvas?.uniqueBuckets >= 80 && lastCanvas?.lumaMean >= 45) ||
         Date.now() - start >= 75000);
 
