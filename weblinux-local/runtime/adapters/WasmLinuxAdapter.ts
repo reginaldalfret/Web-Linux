@@ -445,8 +445,8 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         }
         this.log(data);
 
-        // Check for shell prompt
-        if (data.includes('# ') || this.bootOutput.endsWith('# ') || data.includes('CLI ready') || data.includes('root@')) {
+        // Check for shell prompt once
+        if (!this.status.shellReady && (data.includes('# ') || this.bootOutput.endsWith('# ') || data.includes('CLI ready') || data.includes('root@'))) {
           if (this.resolveShellReady) {
             this.resolveShellReady(true);
             this.resolveShellReady = null;
@@ -457,6 +457,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
             this.updateStatus({ shellReady: true });
           }
         }
+        this.notifyCommandWaiters(data);
       };
 
       const logFn = (msg: string) => {
@@ -693,64 +694,72 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
     }
   }
 
+  private commandWaiters: Set<(chunk: string) => void> = new Set();
+
+  private notifyCommandWaiters(chunk: string): void {
+    for (const waiter of this.commandWaiters) {
+      waiter(chunk);
+    }
+  }
+
   public async runCommand(command: string, timeoutMs: number = 30000): Promise<CommandResult> {
     if (!this.activeOs || !this.activeOs.key_input) {
       throw new Error('Linux runtime is not active. Cannot execute guest command.');
     }
 
     const marker = '__rc' + Math.random().toString(36).slice(2) + '_';
-    const startOffset = this.bootOutput.length;
     const pattern = new RegExp(marker + '(\\d+)');
     const began = performance.now();
+    let captured = '';
 
     this.sendInput(command + '; echo ' + marker + '$?\r');
 
     return new Promise<CommandResult>((resolve) => {
-      const timer = setInterval(() => {
-        if (!this.activeOs) {
-          clearInterval(timer);
-          this.activeIntervals.delete(timer);
-          resolve({ rc: null, ms: Math.round(performance.now() - began), out: '', exitCode: null, stdout: '', stderr: 'Runtime stopped', executionTimeMs: Math.round(performance.now() - began), timedOut: false });
+      let settled = false;
+      const finish = (match: RegExpMatchArray | null, timedOut: boolean, aborted: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutTimer);
+        this.commandWaiters.delete(onChunk);
+        const ms = Math.round(performance.now() - began);
+        if (aborted) {
+          resolve({ rc: null, ms, out: '', exitCode: null, stdout: '', stderr: 'Runtime stopped', executionTimeMs: ms, timedOut: false });
           return;
         }
-        const text = this.bootOutput.slice(startOffset);
-        const match = text.match(pattern);
-        const elapsed = performance.now() - began;
-
-        if (!match && elapsed < timeoutMs) {
-          return;
-        }
-
-        clearInterval(timer);
-        this.activeIntervals.delete(timer);
-
-        const timedOut = !match && elapsed >= timeoutMs;
-
-        // Extract command output minus the echoed command
-        let out = match ? text.slice(0, match.index) : text;
+        let out = match && match.index !== undefined ? captured.slice(0, match.index) : captured;
         out = out.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
         const newlineIdx = out.indexOf('\n');
         if (newlineIdx !== -1) {
           out = out.slice(newlineIdx + 1);
         }
         out = out.trim();
-
         const rc = match ? Number(match[1]) : (timedOut ? 124 : null);
-        const ms = Math.round(elapsed);
         const stderr = timedOut ? `Command timed out after ${timeoutMs}ms without exit code marker` : undefined;
+        resolve({ rc, ms, out, exitCode: rc, stdout: out, stderr, executionTimeMs: ms, timedOut });
+      };
 
-        resolve({
-          rc,
-          ms,
-          out,
-          exitCode: rc,
-          stdout: out,
-          stderr,
-          executionTimeMs: ms,
-          timedOut,
-        });
-      }, 8);
-      this.activeIntervals.add(timer);
+      const onChunk = (chunk: string) => {
+        if (!this.activeOs) {
+          finish(null, false, true);
+          return;
+        }
+        captured += chunk;
+        const match = captured.match(pattern);
+        if (match) {
+          finish(match, false, false);
+        }
+      };
+
+      const timeoutTimer = setTimeout(() => {
+        if (!this.activeOs) {
+          finish(null, false, true);
+          return;
+        }
+        const match = captured.match(pattern);
+        finish(match, !match, false);
+      }, timeoutMs);
+
+      this.commandWaiters.add(onChunk);
     });
   }
 
@@ -768,23 +777,27 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         this.uptimeTimer = null;
       }
 
+      let syncedCleanly = false;
       if (this.status.shellReady && this.activeOs && this.status.state !== 'error') {
         try {
-          await this.runCommand(
-            'killall -9 plasmashell kbuildsycoca5 kbuildsycoca6 dolphin konsole systemsettings systemsettings5 kioworker kwin_wayland dbus-daemon 2>/dev/null; sleep 0.5; sync; umount /fedora/root 2>/dev/null || mount -o remount,ro /fedora/root 2>/dev/null; umount /opensuse/root 2>/dev/null || mount -o remount,ro /opensuse/root 2>/dev/null; umount /arch/root 2>/dev/null || mount -o remount,ro /arch/root 2>/dev/null; umount /ubuntu/root 2>/dev/null || mount -o remount,ro /ubuntu/root 2>/dev/null; umount /debian/root 2>/dev/null || mount -o remount,ro /debian/root 2>/dev/null; sync',
+          const syncRes = await this.runCommand(
+            'killall -9 plasmashell kbuildsycoca5 kbuildsycoca6 dolphin konsole systemsettings systemsettings5 kioworker kwin_wayland dbus-daemon 2>/dev/null; sleep 0.2; sync; umount /fedora/root 2>/dev/null || mount -o remount,ro /fedora/root 2>/dev/null; umount /opensuse/root 2>/dev/null || mount -o remount,ro /opensuse/root 2>/dev/null; umount /arch/root 2>/dev/null || mount -o remount,ro /arch/root 2>/dev/null; umount /ubuntu/root 2>/dev/null || mount -o remount,ro /ubuntu/root 2>/dev/null; umount /debian/root 2>/dev/null || mount -o remount,ro /debian/root 2>/dev/null; sync',
             4000
           );
+          syncedCleanly = !syncRes.timedOut;
         } catch {
           // Fallback to raw key_input below
         }
       }
 
-      try {
-        if (this.activeOs && this.activeOs.key_input) {
-          this.activeOs.key_input('sync\r');
+      if (!syncedCleanly) {
+        try {
+          if (this.activeOs && this.activeOs.key_input) {
+            this.activeOs.key_input('sync\r');
+          }
+        } catch {
+          // Ignore
         }
-      } catch {
-        // Ignore
       }
 
       if (this.displayChannel) {
@@ -793,7 +806,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
       }
 
       // Allow guest kernel sync to issue flush before coordinated OPFS shutdown
-      await new Promise(r => setTimeout(r, 1500));
+      await new Promise(r => setTimeout(r, syncedCleanly ? 150 : 1500));
 
       if (this.activeOs && typeof this.activeOs.terminate === 'function') {
         try {
@@ -1352,6 +1365,14 @@ done`;
   }
 
   private updateStatus(partial: Partial<RuntimeStatus>): void {
+    let changed = false;
+    for (const key of Object.keys(partial) as (keyof RuntimeStatus)[]) {
+      if (this.status[key] !== partial[key]) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return;
     this.status = { ...this.status, ...partial };
     for (const listener of this.stateListeners) {
       listener(this.getStatus());

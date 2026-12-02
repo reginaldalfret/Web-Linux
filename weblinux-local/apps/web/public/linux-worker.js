@@ -560,13 +560,37 @@
   let audio_where = null;
 
   /// Tell the main thread where the kernel takes the interrupts the host raises (see linux.js: raise_irq).
+  let doorbell_done = false;
   const doorbell_advertise = () => {
-    if (doorbell && !Atomics.load(doorbell, 0) && vmlinux_instance && vmlinux_instance.exports.wasm_irq_cpu_word) {
-      Atomics.store(doorbell, 0, BigInt(vmlinux_instance.exports.wasm_irq_cpu_word()));
+    if (doorbell_done) return;
+    let ok = true;
+    if (doorbell && !Atomics.load(doorbell, 0)) {
+      if (vmlinux_instance && vmlinux_instance.exports.wasm_irq_cpu_word) {
+        Atomics.store(doorbell, 0, BigInt(vmlinux_instance.exports.wasm_irq_cpu_word()));
+      } else {
+        ok = false;
+      }
     }
     // (25) And where the sound card's header is (sound/drivers/wasm_audio.c), for the page's player.
-    if (audio_where && !Atomics.load(audio_where, 0) && vmlinux_instance && vmlinux_instance.exports.wasm_audio_header) {
-      Atomics.store(audio_where, 0, BigInt(vmlinux_instance.exports.wasm_audio_header()));
+    if (audio_where && !Atomics.load(audio_where, 0)) {
+      if (vmlinux_instance && vmlinux_instance.exports.wasm_audio_header) {
+        Atomics.store(audio_where, 0, BigInt(vmlinux_instance.exports.wasm_audio_header()));
+      } else {
+        ok = false;
+      }
+    }
+    if (ok && vmlinux_instance) doorbell_done = true;
+  };
+
+  let cachedMemBuf = null;
+  let cachedMemU8 = null;
+  let cachedMemI32 = null;
+  const ensureMemViews = () => {
+    const buf = memory.buffer;
+    if (buf !== cachedMemBuf) {
+      cachedMemBuf = buf;
+      cachedMemU8 = new Uint8Array(buf);
+      cachedMemI32 = new Int32Array(buf);
     }
   };
 
@@ -891,17 +915,19 @@
     })(),
 
     // Host callbacks by the Wasm-default random number generator.
-    wasm_random_get_bytes: (buffer, count) => {
-      if (count > 0x10000) {
-        return -1;
-      }
-
-      const data = new Uint8Array(count);
-      host_random_values(data);
-      new Uint8Array(memory.buffer).set(data, buffer);
-
-      return count;
-    },
+    wasm_random_get_bytes: (() => {
+      const randScratch = new Uint8Array(0x10000);
+      return (buffer, count) => {
+        if (count > 0x10000) {
+          return -1;
+        }
+        const data = randScratch.subarray(0, count);
+        host_random_values(data);
+        ensureMemViews();
+        cachedMemU8.set(data, buffer);
+        return count;
+      };
+    })(),
 
     // Host callbacks used by the disk (drivers/block/wasm_blk.c).
 
@@ -958,15 +984,20 @@
         return 0;
       }
       doorbell_advertise();
-      const out = new Int32Array(memory.buffer, events, max * 3);
       const written = Atomics.load(input.index, 0);
       let read = Atomics.load(input.index, 1);
+      if (read === written || max <= 0) {
+        return 0;
+      }
+      ensureMemViews();
+      const base = events >> 2;
+      const mask = input.slots - 1;
       let count = 0;
       while (count < max && read != written) {
-        const slot = (read % input.slots) * 3;
-        out[count * 3] = input.words[slot];
-        out[count * 3 + 1] = input.words[slot + 1];
-        out[count * 3 + 2] = input.words[slot + 2];
+        const slot = (read & mask) * 3;
+        cachedMemI32[base + count * 3] = input.words[slot];
+        cachedMemI32[base + count * 3 + 1] = input.words[slot + 1];
+        cachedMemI32[base + count * 3 + 2] = input.words[slot + 2];
         read = (read + 1) | 0;
         count++;
       }
@@ -978,7 +1009,8 @@
 
     /// Send one Ethernet frame: transfer the sliced buffer instead of structured-cloning it again.
     wasm_driver_net_tx: (frame, count) => {
-      const frameBytes = new Uint8Array(memory.buffer).slice(frame, frame + count);
+      ensureMemViews();
+      const frameBytes = cachedMemU8.slice(frame, frame + count);
       port.postMessage({
         method: "net_tx",
         frame: frameBytes,
@@ -996,11 +1028,12 @@
       if (read == Atomics.load(net.index, 0)) {
         return 0;
       }
-      const slot = (read % net.slots) * net.slot_size;
+      const slot = (read & (net.slots - 1)) * net.slot_size;
       const length = net.bytes[slot] | (net.bytes[slot + 1] << 8);
       const fits = length <= size;
       if (fits) {
-        new Uint8Array(memory.buffer).set(net.bytes.subarray(slot + 2, slot + 2 + length), buffer);
+        ensureMemViews();
+        cachedMemU8.set(net.bytes.subarray(slot + 2, slot + 2 + length), buffer);
       }
       Atomics.store(net.index, 1, (read + 1) | 0);
       return fits ? length : 0;
@@ -1011,14 +1044,14 @@
     wasm_driver_hvc_put: (() => {
       const hvcScratch = new Uint8Array(4096);
       return (buffer, count) => {
-        const memory_u8 = new Uint8Array(memory.buffer);
+        ensureMemViews();
         let msg;
         if (count <= hvcScratch.byteLength) {
           const view = hvcScratch.subarray(0, count);
-          view.set(memory_u8.subarray(buffer, buffer + count));
+          view.set(cachedMemU8.subarray(buffer, buffer + count));
           msg = text_decoder.decode(view);
         } else {
-          msg = text_decoder.decode(memory_u8.slice(buffer, buffer + count));
+          msg = text_decoder.decode(cachedMemU8.slice(buffer, buffer + count));
         }
 
         port.postMessage({
@@ -1037,13 +1070,16 @@
         const read = Atomics.load(console_in.index, 1);
         const waiting = (Atomics.load(console_in.index, 0) - read) | 0;
         const n = Math.max(0, Math.min(waiting, count));
+        if (n === 0) {
+          return 0;
+        }
         const at = read & (size - 1);
         const first = Math.min(n, size - at);
-        const memory_u8 = new Uint8Array(memory.buffer);
-        memory_u8.set(console_in.bytes.subarray(at, at + first), buffer);
-        memory_u8.set(console_in.bytes.subarray(0, n - first), buffer + first);
+        ensureMemViews();
+        cachedMemU8.set(console_in.bytes.subarray(at, at + first), buffer);
+        cachedMemU8.set(console_in.bytes.subarray(0, n - first), buffer + first);
         Atomics.store(console_in.index, 1, (read + n) | 0);
-        if (n > 0 && waiting >= size / 2) {
+        if (waiting >= size / 2) {
           port.postMessage({ method: "console_room" });  // (more may be waiting on the main thread)
         }
         return n;
@@ -1079,6 +1115,7 @@
       if (arch_bits == 64) {
         // Zero-allocation arity-specialized wrappers converting BigInt args to Number and Number result to BigInt.
         for (const method in host_callbacks) {
+          if (method === "wasm_cpu_clock_get_monotonic") continue;
           const original = host_callbacks[method];
           switch (original.length) {
             case 0:

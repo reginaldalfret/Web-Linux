@@ -454,9 +454,9 @@
     return need;
   };
 
-  // A slot, read whole (again if the server was writing it).
+  // A slot, read whole (again if the server was writing it; bounded to avoid main-thread hang).
   const readSlot = (v, w32, at) => {
-    for (;;) {
+    for (let tries = 0; tries < 256; tries++) {
       const seq1 = Atomics.load(w32, at / 4);
       if (seq1 & 1) {
         continue;
@@ -487,6 +487,7 @@
         return s;
       }
     }
+    return null;
   };
 
   const text = (buffer, at) => {
@@ -1259,10 +1260,12 @@
     pendingOrders.push({ op, id, a, b, c, d });
   };
   const flushOrders = (v, w32, t) => {
+    let flushed = 0;
     while (pendingOrders.length) {
-      const head = v.getUint32(t + H_ORDER_HEAD, true), tail = v.getUint32(t + H_ORDER_TAIL, true);
+      const head = v.getUint32(t + H_ORDER_HEAD, true);
+      const tail = Atomics.load(w32, (t + H_ORDER_TAIL) >> 2) >>> 0;
       if (((head - tail) >>> 0) >= ORDERS) {
-        return;	// (the server has not read the ring yet: the rest next frame)
+        break;	// (the server has not read the ring yet: the rest next frame)
       }
       const o = pendingOrders.shift();
       const at = t + H_ORDERS + (head % ORDERS) * ORDER_SIZE;
@@ -1273,6 +1276,9 @@
       v.setInt32(at + 16, o.c, true);
       v.setInt32(at + 20, o.d || 0, true);
       Atomics.store(w32, (t + H_ORDER_HEAD) / 4, (head + 1) | 0);
+      flushed++;
+    }
+    if (flushed > 0) {
       ringBell();
     }
   };

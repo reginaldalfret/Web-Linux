@@ -88,13 +88,18 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
 
   /// The display (drivers/video/fbdev/wasm_fb.c): where the kernel last said the pixels are, or null.
   let fb = null;
+  let fbDrawTimer = null;
+  let fbRafId = null;
+  let fbObserver = null;
   if (canvas) {
     const context = canvas.getContext("2d");
     let image = null, image_words = null;
+    const disp = document.getElementById("display-canvas");
     const draw = () => {
-      // Skip legacy fbdev 2D canvas blit once Wayland display.js is actively presenting #display-canvas.
-      const disp = document.getElementById("display-canvas");
-      const waylandActive = disp && disp.style.display === "block";
+      fbRafId = null;
+      fbDrawTimer = null;
+      const dispEl = disp || document.getElementById("display-canvas");
+      const waylandActive = dispEl && dispEl.style.display === "block";
       if (fb && !waylandActive) {
         if (!image || canvas.width != fb.width || canvas.height != fb.height) {
           canvas.width = fb.width;
@@ -113,17 +118,30 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
         }
       }
       if (!waylandActive) {
-        requestAnimationFrame(draw);
-      } else {
-        setTimeout(draw, 500);
+        fbRafId = requestAnimationFrame(draw);
+      } else if (dispEl && !fbObserver && typeof MutationObserver === "function") {
+        fbObserver = new MutationObserver(() => {
+          if (dispEl.style.display !== "block" && !fbRafId) {
+            fbRafId = requestAnimationFrame(draw);
+          }
+        });
+        fbObserver.observe(dispEl, { attributes: true, attributeFilter: ["style"] });
       }
     };
-    requestAnimationFrame(draw);
+    fbRafId = requestAnimationFrame(draw);
 
+    let lastPosX = -1, lastPosY = -1;
+    let cachedBox = null;
+    const invalidateBox = () => { cachedBox = null; };
+    window.addEventListener("resize", invalidateBox, { passive: true });
     const position = (event) => {
-      const box = canvas.getBoundingClientRect();
+      const box = cachedBox || (cachedBox = canvas.getBoundingClientRect());
+      if (!box.width || !box.height) return;
       const x = Math.max(0, Math.min(32767, Math.round((event.clientX - box.left) / box.width * 32767)));
       const y = Math.max(0, Math.min(32767, Math.round((event.clientY - box.top) / box.height * 32767)));
+      if (x === lastPosX && y === lastPosY) return;
+      lastPosX = x;
+      lastPosY = y;
       input_event(INPUT_POSITION, x, y);
     };
     canvas.addEventListener("keydown", (event) => {
@@ -218,9 +236,13 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
   }
 
   /// (33) The state of the relay, as frames in the receive ring (see the docstring of tools/patch-runtime.py, item 33).
+  let netStatusTimer = null;
   if (net_url) {
     let net_status_state = -1;
     let net_status_at = 0;
+    const netStatusFrame = new Uint8Array(60);
+    netStatusFrame.fill(0xff, 0, 6);
+    netStatusFrame.set([0x02, 0x52, 0x56, 0x00, 0x00, 0x01, 0x88, 0xb5, 0x52, 0x56, 0x4e, 0x45, 0x54, 0x31, 0], 6);
     const net_status = () => {
       const state = net_socket ? (net_socket.readyState == WebSocket.OPEN ? 1 : net_socket.readyState == WebSocket.CONNECTING ? 2 : 0) : 0;
       const now = Date.now();
@@ -233,16 +255,14 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       if (((written - Atomics.load(net.index, 1)) | 0) >= net.slots) {
         return;
       }
-      const frame = new Uint8Array(60);
-      frame.fill(0xff, 0, 6);
-      frame.set([0x02, 0x52, 0x56, 0x00, 0x00, 0x01, 0x88, 0xb5, 0x52, 0x56, 0x4e, 0x45, 0x54, 0x31, state], 6);
-      const slot = (written % net.slots) * net.slot_size;
-      net.bytes[slot] = frame.length & 0xff;
-      net.bytes[slot + 1] = frame.length >> 8;
-      net.bytes.set(frame, slot + 2);
+      netStatusFrame[20] = state;
+      const slot = (written & (net.slots - 1)) * net.slot_size;
+      net.bytes[slot] = netStatusFrame.length & 0xff;
+      net.bytes[slot + 1] = netStatusFrame.length >> 8;
+      net.bytes.set(netStatusFrame, slot + 2);
       Atomics.store(net.index, 0, (written + 1) | 0);
     };
-    setInterval(net_status, 1000);
+    netStatusTimer = setInterval(net_status, 3000);
   }
   const lock_notify = (locks, lock, count) => {
     Atomics.store(locks._memory, locks[lock], 1);
@@ -314,7 +334,11 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
     bytes: new Uint8Array(new SharedArrayBuffer(1 << 20)),
     index: new Int32Array(new SharedArrayBuffer(8)),
   };
+  const EMPTY_BUFFER = new ArrayBuffer(0);
   const console_in_fill = () => {
+    if (input_buffer.byteLength === 0) {
+      return;
+    }
     const size = console_in.bytes.length;
     const written = Atomics.load(console_in.index, 0);
     const room = size - ((written - Atomics.load(console_in.index, 1)) | 0);
@@ -327,7 +351,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
     const first = Math.min(n, size - at);
     console_in.bytes.set(pending.subarray(0, first), at);
     console_in.bytes.set(pending.subarray(first, n), 0);
-    input_buffer = pending.slice(n).buffer;
+    input_buffer = n >= pending.length ? EMPTY_BUFFER : pending.slice(n).buffer;
     Atomics.store(console_in.index, 0, (written + n) | 0);
   };
 
@@ -336,12 +360,24 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
   const audio_where = new BigUint64Array(new SharedArrayBuffer(8));
   const doorbell = new BigUint64Array(new SharedArrayBuffer(8));
   const IRQ_INPUT = 2, IRQ_NET = 3;
+  let doorbellAt = 0;
+  let doorbellMemBuf = null;
+  let doorbellI64 = null;
+  let doorbellI32 = null;
   const raise_irq = (irq) => {
-    const at = Number(Atomics.load(doorbell, 0));
+    const at = doorbellAt || (doorbellAt = Number(Atomics.load(doorbell, 0)));
     if (at) {
       const buffer = memory.buffer;
-      Atomics.or(new BigInt64Array(buffer, at, 1), 0, 1n << BigInt(irq));
-      Atomics.notify(new Int32Array(buffer, at, 1), 0, 1);
+      if (buffer !== doorbellMemBuf) {
+        doorbellMemBuf = buffer;
+        doorbellI64 = new BigInt64Array(buffer, at, 1);
+        doorbellI32 = new Int32Array(buffer, at, 1);
+      }
+      const mask = 1n << BigInt(irq);
+      const prev = Atomics.or(doorbellI64, 0, mask);
+      if ((prev & mask) === 0n) {
+        Atomics.notify(doorbellI32, 0, 1);
+      }
     }
   };
 
@@ -960,6 +996,23 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
     key_input: (data) => {
       const key_buffer = text_encoder.encode(data);  // Possibly UTF-8 (up to 16 bits).
 
+      if (input_buffer.byteLength === 0) {
+        const size = console_in.bytes.length;
+        const written = Atomics.load(console_in.index, 0);
+        const room = size - ((written - Atomics.load(console_in.index, 1)) | 0);
+        if (key_buffer.byteLength <= room) {
+          const n = key_buffer.byteLength;
+          if (n > 0) {
+            const at = written & (size - 1);
+            const first = Math.min(n, size - at);
+            console_in.bytes.set(key_buffer.subarray(0, first), at);
+            console_in.bytes.set(key_buffer.subarray(first, n), 0);
+            Atomics.store(console_in.index, 0, (written + n) | 0);
+          }
+          return;
+        }
+      }
+
       // Append key_buffer to the end of input_buffer.
       const old_size = input_buffer.byteLength;
       input_buffer = input_buffer.transfer(old_size + key_buffer.byteLength);
@@ -968,6 +1021,13 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
     },
 
     terminate: async () => {
+      // 0. Clear main-thread timers, observers, and network sockets
+      if (fbRafId !== null) { try { cancelAnimationFrame(fbRafId); } catch {} fbRafId = null; }
+      if (fbDrawTimer !== null) { try { clearTimeout(fbDrawTimer); } catch {} fbDrawTimer = null; }
+      if (fbObserver) { try { fbObserver.disconnect(); } catch {} fbObserver = null; }
+      if (netStatusTimer !== null) { try { clearInterval(netStatusTimer); } catch {} netStatusTimer = null; }
+      if (net_socket) { try { net_socket.close(); } catch {} net_socket = null; }
+
       // 1. Stop CPU and task workers first so no new block writes are issued
       for (const cpu of Object.values(cpus)) {
         try { if (cpu && cpu.worker) cpu.worker.terminate(); } catch {}
@@ -983,8 +1043,12 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       jit_kib.clear();
       jit_kept_kib = 0;
       dl_modules.clear();
+      dl_meta.clear();
       dl_log.length = 0;
-      // 2. Gracefully flush, commit metadata, close OPFS handles, and release Web Locks
+      if (typeof worker_url === "string" && worker_url.startsWith("blob:")) {
+        try { URL.revokeObjectURL(worker_url); } catch {}
+      }
+      // 2. Gracefully flush, commit metadata, close OPFS handles, and release Web Locks (non-blocking)
       await Promise.all(disk_workers.map((entry) => new Promise((resolve) => {
         if (!entry || !entry.worker) { resolve(); return; }
         const timeout = setTimeout(() => {
@@ -996,19 +1060,23 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
           try { entry.worker.terminate(); } catch {}
           resolve();
         };
-        try {
-          // Wait briefly if an in-flight block request is finishing
-          const deadline = Date.now() + 500;
-          while (Atomics.load(entry.control, 1) === 1 && Date.now() < deadline) { /* spin */ }
-          entry.control[3] = 3; // OP_SHUTDOWN
-          Atomics.store(entry.control, 2, 0); // DONE = 0
-          Atomics.store(entry.control, 1, 1); // REQUEST = 1
-          Atomics.notify(entry.control, 1);
-        } catch {
-          clearTimeout(timeout);
-          try { entry.worker.terminate(); } catch {}
-          resolve();
-        }
+        const sendShutdown = (triesLeft) => {
+          try {
+            if (Atomics.load(entry.control, 1) === 1 && triesLeft > 0) {
+              setTimeout(() => sendShutdown(triesLeft - 1), 10);
+              return;
+            }
+            entry.control[3] = 3; // OP_SHUTDOWN
+            Atomics.store(entry.control, 2, 0); // DONE = 0
+            Atomics.store(entry.control, 1, 1); // REQUEST = 1
+            Atomics.notify(entry.control, 1);
+          } catch {
+            clearTimeout(timeout);
+            try { entry.worker.terminate(); } catch {}
+            resolve();
+          }
+        };
+        sendShutdown(50);
       })));
     }
   };
