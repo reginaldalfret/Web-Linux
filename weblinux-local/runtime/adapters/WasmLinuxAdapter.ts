@@ -1074,9 +1074,10 @@ export GALLIUM_DRIVER="$GALLIUM_DRIVER"
 export VTEST_SOCKET_NAME="$VTEST_SOCKET_NAME"
 export QML_DISK_CACHE_PATH="$QML_DISK_CACHE_PATH"
 export MESA_SHADER_CACHE_DIR="$MESA_SHADER_CACHE_DIR"
-export QT_LOGGING_RULES="$QT_LOGGING_RULES"
+export QT_LOGGING_RULES="*.debug=false;qt.qpa.*=false;kf.*=false"
+export KDE_NO_GLOBAL_MENU=1
 ENVEOF
-command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS QT_QPA_PLATFORM GALLIUM_DRIVER VTEST_SOCKET_NAME QML_DISK_CACHE_PATH MESA_SHADER_CACHE_DIR QT_LOGGING_RULES 2>/dev/null || true
+command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS QT_QPA_PLATFORM GALLIUM_DRIVER VTEST_SOCKET_NAME QML_DISK_CACHE_PATH MESA_SHADER_CACHE_DIR QT_LOGGING_RULES KDE_NO_GLOBAL_MENU 2>/dev/null || true
 
 echo "[Ubuntu KDE Launcher] Wayland display $WAYLAND_DISPLAY ready. Launching Plasma 5.27..." | tee -a /root/ubuntu-kde-session.log
 nohup plasmashell --no-respawn > /root/plasma-shell.log 2> /root/qt.log &
@@ -1164,6 +1165,40 @@ for d in $D_LIST; do
   touch "$d/etc/.weblinux-virgl-v23"
 done`;
       await this.runCommand(scopedPatchScript, 5000);
+    }
+
+    // Phase 26: Linux VM/VFS sysctl + unified KDE Plasma animation/compositor/baloo tuning (all 6 distros, idempotent)
+    if (!targetDesktop || targetDesktop === 'ubuntu-kde' || activeDir) {
+      const p26Dir = targetDesktop === 'ubuntu-kde' ? '/ubuntu' : (activeDir || '/debian /ubuntu /arch /opensuse /fedora /alpine');
+      const phase26TuneScript =
+`for kv in vm.dirty_background_ratio=10 vm.dirty_ratio=25 vm.dirty_expire_centisecs=1500 vm.vfs_cache_pressure=50; do sysctl -w "$kv" >/dev/null 2>&1 || true; done
+for d in ${p26Dir}; do
+  [ -d "$d" ] || continue
+  [ -f "$d/etc/.weblinux-p26-tuned" ] && continue
+  mkdir -p "$d/root/.config/autostart" "$d/root/.cache/qmlcache" "$d/root/.cache/mesa_shader_cache"
+  printf '[Basic Settings]\\nIndexing-Enabled=false\\n' > "$d/root/.config/baloofilerc"
+  printf '[Desktop Entry]\\nHidden=true\\n' > "$d/root/.config/autostart/baloo_file.desktop"
+  kg="$d/root/.config/kdeglobals"
+  if [ -f "$kg" ] && grep -q '^\\[KDE\\]' "$kg"; then
+    grep -q '^AnimationDurationFactor=' "$kg" && sed -i 's/^AnimationDurationFactor=.*/AnimationDurationFactor=0/' "$kg" || sed -i '/^\\[KDE\\]/a\\AnimationDurationFactor=0' "$kg"
+  else
+    printf '\\n[KDE]\\nAnimationDurationFactor=0\\n' >> "$kg"
+  fi
+  kw="$d/root/.config/kwinrc"
+  if [ ! -f "$kw" ] || ! grep -q '^\\[Compositing\\]' "$kw"; then
+    printf '\\n[Compositing]\\nEnabled=false\\nAnimationSpeed=0\\nGLCore=false\\n' >> "$kw"
+  fi
+  if [ ! -f "$kw" ] || ! grep -q '^\\[Plugins\\]' "$kw"; then
+    printf '\\n[Plugins]\\nblurEnabled=false\\nkwin4_effect_translucencyEnabled=false\\nkwin4_effect_fadeEnabled=false\\nkwin4_effect_maximizeEnabled=false\\nkwin4_effect_slideEnabled=false\\nkwin4_effect_zoomEnabled=false\\n' >> "$kw"
+  fi
+  for f in "$d/usr/local/bin/arch-kde-session" "$d/usr/local/bin/opensuse-kde-session" "$d/usr/local/bin/fedora-kde-session" "$d/usr/local/bin/alpine-kde-session" "$d/usr/local/bin/desktop"; do
+    if [ -f "$f" ] && ! grep -q 'KDE_NO_GLOBAL_MENU' "$f"; then
+      sed -i '/export QT_QPA_PLATFORM=/a\\export KDE_NO_GLOBAL_MENU=1' "$f" 2>/dev/null || true
+    fi
+  done
+  touch "$d/etc/.weblinux-p26-tuned"
+done`;
+      await this.runCommand(phase26TuneScript, 5000);
     }
     this.log(`[Desktop Launcher] Provisioned desktop session entrypoints.`);
   }
