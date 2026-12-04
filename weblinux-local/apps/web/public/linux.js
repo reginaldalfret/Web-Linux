@@ -20,18 +20,20 @@ const rv_dl_wanted = (query, user_agent) => {
   return DEFAULT_ON && typeof document != "undefined";
 };
 const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, console_write, net_url, canvas, disk_options, jit_cache) => {
-  // (30) Every task's Worker from one copy of the worker script, fetched now (see tools/patch-runtime.py).
-  if (typeof document != "undefined" && typeof Blob == "function" && typeof URL != "undefined" && URL.createObjectURL) {
-    try {
-      const response = await fetch(worker_url);
-      if (!response.ok) {
-        throw new Error("HTTP " + response.status);
+  // (30) Every task's Worker from one copy of the worker script, fetched now and awaited before CPU start.
+  const workerUrlPromise = (async () => {
+    if (typeof document != "undefined" && typeof Blob == "function" && typeof URL != "undefined" && URL.createObjectURL) {
+      try {
+        const response = await fetch(worker_url);
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status);
+        }
+        worker_url = URL.createObjectURL(new Blob([await response.text()], { type: "text/javascript" }));
+      } catch (error) {
+        log("[Main]: the worker script will be fetched for every task (" + error + ")");
       }
-      worker_url = URL.createObjectURL(new Blob([await response.text()], { type: "text/javascript" }));
-    } catch (error) {
-      log("[Main]: the worker script will be fetched for every task (" + error + ")");
     }
-  }
+  })();
   const arch_bits = variant.startsWith("wasm32_") ? 32 : 64;
   const Ulong = (arch_bits == 32) ? Number : BigInt;
 
@@ -737,7 +739,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
   const firefox_code_cap = typeof navigator != "undefined" && /Firefox\//.test(navigator.userAgent || "");
   const jit_share = jit_query("jitshare") === null ? !firefox_code_cap : jit_query("jitshare") !== 0;
   const host_dev_mem = typeof navigator != "undefined" ? (navigator.deviceMemory || 8) : 8;
-  const default_jit_keep_mb = host_dev_mem <= 4 ? 128 : 384;
+  const default_jit_keep_mb = host_dev_mem <= 4 ? 128 : 512;
   const jit_keep_kib = (jit_query("jitkeep") === null ? default_jit_keep_mb : jit_query("jitkeep")) * 1024;
   const jit_gate = new Int32Array(new SharedArrayBuffer(8));
   jit_gate[0] = jit_query("jitgate") || 0;
@@ -824,10 +826,11 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
     // Use a spare runner if there is one: it has started and instantiated vmlinux already.
     const spare = spare_runners.shift();
     if (spare) {
+      const kthread = /^(kworker|ksoftirqd|migration|rcu_|watchdog|khungtaskd|kcompactd|kswapd|idle|irq\/)/.test(runner_name);
       spare.worker.postMessage({ ...options, method: "assign", runner_name: runner_name,
-                                 jit_modules: jit_share ? jit_modules : null,
-                                 dl_modules: dl_enabled || share_programs ? dl_modules : null,
-                                 dl_meta: dl_meta, share_programs: share_programs });
+                                 jit_modules: !kthread && jit_share ? jit_modules : null,
+                                 dl_modules: !kthread && (dl_enabled || share_programs) ? dl_modules : null,
+                                 dl_meta: !kthread ? dl_meta : null, share_programs: share_programs });
       tasks[new_task] = spare;
     } else {
       tasks[new_task] = make_vmlinux_runner(runner_name, options);
@@ -858,6 +861,8 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
   };
 
   /// Create a runner for vmlinux. It will run in a Web Worker and execute some specified code.
+  const is_kernel_thread = (n) => /^(kworker|ksoftirqd|migration|rcu_|watchdog|khungtaskd|kcompactd|kswapd|idle|irq\/)/.test(n);
+
   const make_vmlinux_runner = (name, options) => {
     // Note: SharedWorker does not seem to allow WebAssembly Module or Memory instances posted.
     const worker = new Worker(worker_url, { name: name });
@@ -923,10 +928,10 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       jit_code: jit_code,
       jit_cell: jit_cell,
       dl: dl_enabled,
-      dl_modules: options.runner_type === "spare" ? null : (dl_enabled || share_programs ? dl_modules : null),
-      dl_meta: options.runner_type === "spare" ? null : dl_meta,
+      dl_modules: options.runner_type === "task" && !is_kernel_thread(name) && (dl_enabled || share_programs) ? dl_modules : null,
+      dl_meta: options.runner_type === "task" && !is_kernel_thread(name) ? dl_meta : null,
       share_programs: share_programs,
-      jit_modules: options.runner_type === "spare" ? null : (jit_share ? jit_modules : null),
+      jit_modules: options.runner_type === "task" && !is_kernel_thread(name) && jit_share ? jit_modules : null,
       jit_share: jit_share,
       jit_gate: jit_gate.buffer,
       sigfix_off: typeof location != "undefined" && /[?&]sigfix=0(&|$)/.test(location.search),
@@ -987,6 +992,9 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       reset: options.reset,
     });
   })));
+
+  // Ensure worker_url Blob is ready before starting primary CPU, overlapping fetch with disk worker init.
+  await workerUrlPromise;
 
   // Create the primary cpu, it will later on callback to us and we start secondaries.
   make_cpu(0);
