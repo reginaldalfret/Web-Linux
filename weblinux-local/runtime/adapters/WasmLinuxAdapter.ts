@@ -630,7 +630,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
       // Keep state as 'booting' until Wayland window table is registered
       this.updateStatus({
-        state: 'booting',
+        state: this.status.waylandActive || this.status.state === 'running' ? 'running' : 'booting',
         networkConnected: options.enableNetworking,
       });
 
@@ -1074,53 +1074,16 @@ export GALLIUM_DRIVER="$GALLIUM_DRIVER"
 export VTEST_SOCKET_NAME="$VTEST_SOCKET_NAME"
 export QML_DISK_CACHE_PATH="$QML_DISK_CACHE_PATH"
 export MESA_SHADER_CACHE_DIR="$MESA_SHADER_CACHE_DIR"
-export QT_LOGGING_RULES="$QT_LOGGING_RULES"
+export QT_LOGGING_RULES="*.debug=false;qt.qpa.*=false;kf.*=false"
+export KDE_NO_GLOBAL_MENU=1
 ENVEOF
-command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS QT_QPA_PLATFORM GALLIUM_DRIVER VTEST_SOCKET_NAME QML_DISK_CACHE_PATH MESA_SHADER_CACHE_DIR QT_LOGGING_RULES 2>/dev/null || true
+command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS QT_QPA_PLATFORM GALLIUM_DRIVER VTEST_SOCKET_NAME QML_DISK_CACHE_PATH MESA_SHADER_CACHE_DIR QT_LOGGING_RULES KDE_NO_GLOBAL_MENU 2>/dev/null || true
 
 echo "[Ubuntu KDE Launcher] Wayland display $WAYLAND_DISPLAY ready. Launching Plasma 5.27..." | tee -a /root/ubuntu-kde-session.log
 nohup plasmashell --no-respawn > /root/plasma-shell.log 2> /root/qt.log &
 echo "[Ubuntu KDE Launcher] Plasma 5.27 session started (PID $!)." | tee -a /root/ubuntu-kde-session.log
 EOF
 chmod +x /ubuntu/usr/local/bin/ubuntu-kde-session
-fi`;
-
-    const qt6VirglPatchScript =
-`for d in /arch /opensuse /fedora /alpine /debian; do
-  if [ -d "$d" ]; then
-    mkdir -p "$d/root/.config"
-    printf '[Basic Settings]\\nIndexing-Enabled=false\\n' > "$d/root/.config/baloofilerc"
-    rm -f "$d/usr/share/dbus-1/system-services/org.freedesktop.UDisks2.service" 2>/dev/null || true
-  fi
-  if [ -x "$d/usr/bin/systemsettings" ]; then
-    cat <<'WRAP' > "$d/usr/local/bin/systemsettings"
-#!/bin/sh
-if [ -f /tmp/runtime-root/rvgpu-0.ready ]; then
-  export GALLIUM_DRIVER=virpipe
-  export VTEST_SOCKET_NAME=/tmp/runtime-root/rvgpu-0
-  unset QT_QUICK_BACKEND QMLSCENE_DEVICE LIBGL_ALWAYS_SOFTWARE
-fi
-exec /usr/bin/systemsettings "$@"
-WRAP
-    chmod +x "$d/usr/local/bin/systemsettings"
-  fi
-done
-for f in /arch/usr/local/bin/arch-kde-session /opensuse/usr/local/bin/opensuse-kde-session /fedora/usr/local/bin/fedora-kde-session /alpine/usr/local/bin/alpine-kde-session; do
-  if [ -f "$f" ]; then
-    sed -i '/export DISPLAY=:0/d' "$f"
-    sed -i 's/export NO_AT_BRIDGE=1/export NO_AT_BRIDGE=1 QT_ACCESSIBILITY=0/' "$f"
-    if ! grep -q "NO_AT_BRIDGE" "$f"; then
-      sed -i '/export QT_QPA_PLATFORM=wayland/a\\export NO_AT_BRIDGE=1 QT_ACCESSIBILITY=0' "$f"
-    fi
-    sed -i 's/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext LIBGL_ALWAYS_SOFTWARE=1 nohup plasmashell/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext nohup plasmashell/g' "$f"
-    if ! grep -q "dbus-update-activation-environment" "$f"; then
-      sed -i '/export VTEST_SOCKET_NAME=/a\\  unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND QMLSCENE_DEVICE\\n  command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>/dev/null || true' "$f"
-    fi
-  fi
-done
-if [ -f /debian/usr/local/bin/desktop ]; then
-  sed -i 's/unset QT_QUICK_BACKEND$/unset QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE QMLSCENE_DEVICE/' /debian/usr/local/bin/desktop
-  sed -i 's/dbus-update-activation-environment __EGL_VENDOR_LIBRARY_FILENAMES=\\/nonexistent/dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>\\/dev\\/null || true/' /debian/usr/local/bin/desktop
 fi`;
 
     if (!targetDesktop || targetDesktop === 'gnome') await this.runCommand(gnomeSessionScript, 5000);
@@ -1164,6 +1127,40 @@ for d in $D_LIST; do
   touch "$d/etc/.weblinux-virgl-v23"
 done`;
       await this.runCommand(scopedPatchScript, 5000);
+    }
+
+    // Phase 26: Linux VM/VFS sysctl + unified KDE Plasma animation/compositor/baloo tuning (all 6 distros, idempotent)
+    if (!targetDesktop || targetDesktop === 'ubuntu-kde' || activeDir) {
+      const p26Dir = targetDesktop === 'ubuntu-kde' ? '/ubuntu' : (activeDir || '/debian /ubuntu /arch /opensuse /fedora /alpine');
+      const phase26TuneScript =
+`for kv in vm.dirty_background_ratio=10 vm.dirty_ratio=25 vm.dirty_expire_centisecs=1500 vm.vfs_cache_pressure=50; do sysctl -w "$kv" >/dev/null 2>&1 || true; done
+for d in ${p26Dir}; do
+  [ -d "$d" ] || continue
+  [ -f "$d/etc/.weblinux-p26-tuned" ] && continue
+  mkdir -p "$d/root/.config/autostart" "$d/root/.cache/qmlcache" "$d/root/.cache/mesa_shader_cache"
+  printf '[Basic Settings]\\nIndexing-Enabled=false\\n' > "$d/root/.config/baloofilerc"
+  printf '[Desktop Entry]\\nHidden=true\\n' > "$d/root/.config/autostart/baloo_file.desktop"
+  kg="$d/root/.config/kdeglobals"
+  if [ -f "$kg" ] && grep -q '^\\[KDE\\]' "$kg"; then
+    grep -q '^AnimationDurationFactor=' "$kg" && sed -i 's/^AnimationDurationFactor=.*/AnimationDurationFactor=0/' "$kg" || sed -i '/^\\[KDE\\]/a\\AnimationDurationFactor=0' "$kg"
+  else
+    printf '\\n[KDE]\\nAnimationDurationFactor=0\\n' >> "$kg"
+  fi
+  kw="$d/root/.config/kwinrc"
+  if [ ! -f "$kw" ] || ! grep -q '^\\[Compositing\\]' "$kw"; then
+    printf '\\n[Compositing]\\nEnabled=false\\nAnimationSpeed=0\\nGLCore=false\\n' >> "$kw"
+  fi
+  if [ ! -f "$kw" ] || ! grep -q '^\\[Plugins\\]' "$kw"; then
+    printf '\\n[Plugins]\\nblurEnabled=false\\nkwin4_effect_translucencyEnabled=false\\nkwin4_effect_fadeEnabled=false\\nkwin4_effect_maximizeEnabled=false\\nkwin4_effect_slideEnabled=false\\nkwin4_effect_zoomEnabled=false\\n' >> "$kw"
+  fi
+  for f in "$d/usr/local/bin/arch-kde-session" "$d/usr/local/bin/opensuse-kde-session" "$d/usr/local/bin/fedora-kde-session" "$d/usr/local/bin/alpine-kde-session" "$d/usr/local/bin/desktop"; do
+    if [ -f "$f" ] && ! grep -q 'KDE_NO_GLOBAL_MENU' "$f"; then
+      sed -i '/export QT_QPA_PLATFORM=/a\\export KDE_NO_GLOBAL_MENU=1' "$f" 2>/dev/null || true
+    fi
+  done
+  touch "$d/etc/.weblinux-p26-tuned"
+done`;
+      await this.runCommand(phase26TuneScript, 5000);
     }
     this.log(`[Desktop Launcher] Provisioned desktop session entrypoints.`);
   }
@@ -1393,6 +1390,9 @@ done`;
   }
 
   private async ensureRuntimeScripts(): Promise<void> {
+    if (typeof window !== 'undefined' && (window as any).linux && (window as any).jitcache && (window as any).rvDisplay) {
+      return;
+    }
     const scripts = [
       '/display.js',
       '/linux.js',

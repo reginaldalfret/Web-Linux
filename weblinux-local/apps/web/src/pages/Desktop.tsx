@@ -78,15 +78,15 @@ export const Desktop: React.FC<DesktopProps> = ({
       const ro = new ResizeObserver(triggerResize);
       ro.observe(host);
 
-      const timer = setTimeout(() => {
+      const rafId = requestAnimationFrame(() => {
         triggerResize();
         const activeEl = document.activeElement as HTMLElement | null;
-    if (activeEl && activeEl.classList && activeEl.classList.contains('rv-ime')) {
-      return;
-    }
-    const sc = document.getElementById('screen');
+        if (activeEl && activeEl.classList && activeEl.classList.contains('rv-ime')) {
+          return;
+        }
+        const sc = document.getElementById('screen');
         if (sc) (sc as HTMLElement).focus({ preventScroll: true });
-      }, 60);
+      });
 
       const onFullscreenChange = () => {
         setIsFullscreen(Boolean(document.fullscreenElement));
@@ -94,7 +94,7 @@ export const Desktop: React.FC<DesktopProps> = ({
       document.addEventListener('fullscreenchange', onFullscreenChange);
 
       return () => {
-        clearTimeout(timer);
+        cancelAnimationFrame(rafId);
         ro.disconnect();
         document.removeEventListener('fullscreenchange', onFullscreenChange);
         const rvHost = document.getElementById('rv-host');

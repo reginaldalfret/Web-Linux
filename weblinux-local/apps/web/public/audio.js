@@ -162,7 +162,23 @@
     };
     window.addEventListener("pointerdown", first, true);
     window.addEventListener("keydown", first, true);
-    timer = setInterval(update, 100);
+    let lastAudioPollMs = 0;
+    const scheduleAudioUpdate = () => {
+      const active = context && context.state === "running";
+      const delay = active ? 100 : 500;
+      if (lastAudioPollMs !== delay) {
+        lastAudioPollMs = delay;
+        clearInterval(timer);
+        timer = setInterval(() => {
+          update();
+          const nowActive = context && context.state === "running";
+          if ((nowActive ? 100 : 500) !== lastAudioPollMs) {
+            scheduleAudioUpdate();
+          }
+        }, delay);
+      }
+    };
+    scheduleAudioUpdate();
   }
 
   window.rvAudio = {
