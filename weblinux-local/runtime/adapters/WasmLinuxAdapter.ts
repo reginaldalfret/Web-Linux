@@ -1106,10 +1106,10 @@ fi`;
     if (!targetDesktop || targetDesktop === 'ubuntu-kde' || activeDir) {
       const tuneDirs = targetDesktop === 'ubuntu-kde' ? '/ubuntu' : (activeDir || '/debian /ubuntu /arch /opensuse /fedora /alpine');
       const combinedTuneScript =
-`for kv in vm.dirty_background_ratio=10 vm.dirty_ratio=25 vm.dirty_expire_centisecs=1500 vm.vfs_cache_pressure=50; do sysctl -w "$kv" >/dev/null 2>&1 || true; done
+`sysctl -w vm.dirty_background_ratio=10 vm.dirty_ratio=25 vm.dirty_expire_centisecs=1500 vm.vfs_cache_pressure=50 >/dev/null 2>&1 || true
 for d in ${tuneDirs}; do
   [ -d "$d" ] || continue
-  [ -f "$d/etc/.weblinux-p29-tuned" ] && continue
+  [ -f "$d/etc/.weblinux-p291-tuned" ] && continue
   if [ "$d" != "/ubuntu" ] && [ ! -f "$d/etc/.weblinux-virgl-v23" ]; then
     mkdir -p "$d/root/.config" "$d/root/.cache/qmlcache" "$d/root/.cache/mesa_shader_cache"
     printf '[Basic Settings]\\nIndexing-Enabled=false\\n' > "$d/root/.config/baloofilerc"
@@ -1164,7 +1164,7 @@ for d in ${tuneDirs}; do
       sed -i '/export QT_QPA_PLATFORM=/a\\export QV4_FORCE_INTERPRETER=1 QSG_RENDER_LOOP=basic' "$f" 2>/dev/null || true
     fi
   done
-  touch "$d/etc/.weblinux-p29-tuned"
+  touch "$d/etc/.weblinux-p291-tuned"
 done`;
       await this.runCommand(combinedTuneScript, 5000);
     }
