@@ -234,3 +234,128 @@ export async function detectGraphicsCapabilities(): Promise<GraphicsCapabilities
     recommendedBackend,
   };
 }
+
+export interface MultiAdapterProbeEntry {
+  powerPreference: 'low-power' | 'high-performance';
+  adapterAvailable: boolean;
+  deviceCreated: boolean;
+  isFallbackAdapter: boolean;
+  vendor: string;
+  architecture: string;
+  device: string;
+  description: string;
+  adapterRequestMs: number | null;
+  deviceRequestMs: number | null;
+  timestampQuerySupported: boolean;
+  features: string[];
+  limits: Record<string, number>;
+  error: string | null;
+}
+
+export interface MultiAdapterReport {
+  timestamp: string;
+  secureContext: boolean;
+  lowPower: MultiAdapterProbeEntry;
+  highPerformance: MultiAdapterProbeEntry;
+  distinctPhysicalGpus: boolean;
+  distinctReason: string;
+  webgl2LowPowerRenderer: string | null;
+  webgl2HighPerfRenderer: string | null;
+}
+
+async function probeAdapterByPref(powerPreference: 'low-power' | 'high-performance'): Promise<MultiAdapterProbeEntry> {
+  const entry: MultiAdapterProbeEntry = {
+    powerPreference,
+    adapterAvailable: false,
+    deviceCreated: false,
+    isFallbackAdapter: false,
+    vendor: '',
+    architecture: '',
+    device: '',
+    description: '',
+    adapterRequestMs: null,
+    deviceRequestMs: null,
+    timestampQuerySupported: false,
+    features: [],
+    limits: {},
+    error: null,
+  };
+  const gpu = typeof navigator !== 'undefined' ? (navigator as any).gpu : null;
+  if (!window.isSecureContext || !gpu) {
+    entry.error = !window.isSecureContext ? 'Insecure context' : 'navigator.gpu unavailable';
+    return entry;
+  }
+  try {
+    const t0 = performance.now();
+    const adapter = await gpu.requestAdapter({ powerPreference });
+    entry.adapterRequestMs = Number((performance.now() - t0).toFixed(2));
+    if (!adapter) {
+      entry.error = 'requestAdapter returned null';
+      return entry;
+    }
+    entry.adapterAvailable = true;
+    entry.isFallbackAdapter = Boolean(adapter.isFallbackAdapter);
+    const info = adapter.info || {};
+    entry.vendor = String(info.vendor || '');
+    entry.architecture = String(info.architecture || '');
+    entry.device = String(info.device || '');
+    entry.description = String(info.description || '');
+    entry.features = Array.from(adapter.features || []);
+    entry.timestampQuerySupported = Boolean(adapter.features?.has?.('timestamp-query'));
+    const lim = adapter.limits || {};
+    for (const k of ['maxTextureDimension2D', 'maxBindGroups', 'maxStorageBufferBindingSize', 'maxBufferSize', 'maxComputeWorkgroupSizeX']) {
+      if (typeof lim[k] === 'number') entry.limits[k] = lim[k];
+    }
+    const reqFeat = entry.timestampQuerySupported ? ['timestamp-query'] : [];
+    const td0 = performance.now();
+    const dev = await adapter.requestDevice({ requiredFeatures: reqFeat });
+    entry.deviceRequestMs = Number((performance.now() - td0).toFixed(2));
+    entry.deviceCreated = Boolean(dev);
+    try { dev?.destroy?.(); } catch {}
+  } catch (err: any) {
+    entry.error = err?.message || String(err);
+  }
+  return entry;
+}
+
+function getWebGL2Renderer(powerPreference: 'low-power' | 'high-performance'): string | null {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2', { powerPreference });
+    if (!gl) return null;
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const r = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return r ? String(r) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function detectMultiAdapterCapabilities(): Promise<MultiAdapterReport> {
+  const lowPower = await probeAdapterByPref('low-power');
+  const highPerformance = await probeAdapterByPref('high-performance');
+
+  const key = (e: MultiAdapterProbeEntry) => `${e.vendor}|${e.architecture}|${e.device}|${e.description}`.toLowerCase();
+  const distinctPhysicalGpus =
+    lowPower.deviceCreated &&
+    highPerformance.deviceCreated &&
+    key(lowPower) !== key(highPerformance);
+
+  const distinctReason = !lowPower.deviceCreated || !highPerformance.deviceCreated
+    ? 'One or both adapters failed to create a GPUDevice'
+    : distinctPhysicalGpus
+    ? `Distinct adapters detected: low-power=(${key(lowPower)}) vs high-performance=(${key(highPerformance)})`
+    : `Both powerPreference requests resolved to the same adapter (${key(lowPower)})`;
+
+  return {
+    timestamp: new Date().toISOString(),
+    secureContext: typeof window !== 'undefined' ? Boolean(window.isSecureContext) : false,
+    lowPower,
+    highPerformance,
+    distinctPhysicalGpus,
+    distinctReason,
+    webgl2LowPowerRenderer: getWebGL2Renderer('low-power'),
+    webgl2HighPerfRenderer: getWebGL2Renderer('high-performance'),
+  };
+}
