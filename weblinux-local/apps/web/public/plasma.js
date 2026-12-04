@@ -796,6 +796,11 @@
     };
     // (icons are recoloured by the scheme: a new scheme, new pictures)
     if (!theme || theme.colors.winFg.join() !== colors.winFg.join() || theme.iconTheme !== iconTheme) {
+      for (const u of iconUrls.values()) {
+        if (typeof u === "string" && u.startsWith("blob:")) {
+          try { URL.revokeObjectURL(u); } catch {}
+        }
+      }
       iconUrls.clear();
     }
     if (!theme || theme.cursorTheme !== cursorTheme || theme.cursorSize !== cursorSize) {

@@ -3069,8 +3069,13 @@
         toggleLauncher(false);
       }
     }, true);
+    let lastClockMin = -1;
     const tick = () => {
+      if (nativeShell) return;
       const d = new Date();
+      const minKey = d.getHours() * 60 + d.getMinutes();
+      if (minKey === lastClockMin) return;
+      lastClockMin = minKey;
       clock.textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       clock.title = d.toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" });
     };

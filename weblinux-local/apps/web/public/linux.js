@@ -737,7 +737,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
   const firefox_code_cap = typeof navigator != "undefined" && /Firefox\//.test(navigator.userAgent || "");
   const jit_share = jit_query("jitshare") === null ? !firefox_code_cap : jit_query("jitshare") !== 0;
   const host_dev_mem = typeof navigator != "undefined" ? (navigator.deviceMemory || 8) : 8;
-  const default_jit_keep_mb = host_dev_mem <= 4 ? 128 : (host_dev_mem <= 8 ? 192 : 256);
+  const default_jit_keep_mb = host_dev_mem <= 4 ? 128 : 384;
   const jit_keep_kib = (jit_query("jitkeep") === null ? default_jit_keep_mb : jit_query("jitkeep")) * 1024;
   const jit_gate = new Int32Array(new SharedArrayBuffer(8));
   jit_gate[0] = jit_query("jitgate") || 0;

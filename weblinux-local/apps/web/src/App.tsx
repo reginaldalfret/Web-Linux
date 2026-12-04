@@ -133,20 +133,20 @@ export const App: React.FC = () => {
       setCurrentPage('boot');
       setLogs([]);
 
-      // Allow microtask/render cycle so #screen and #display are in DOM
-      await new Promise(r => setTimeout(r, 60));
+      // Allow next paint cycle so #screen and #display are in DOM
+      await new Promise(r => requestAnimationFrame(() => r(undefined)));
 
       // 1. Initialize runtime
       await adapter.initialize();
 
-      // 2. Load chosen manifest
+      // 2. Load chosen manifest (reuse preloaded manifest when available)
       const manifestId =
         distroToBoot === 'ubuntu' && targetDesktop === 'ubuntu-gnome'
           ? 'ubuntu-gnome'
           : distroToBoot === 'ubuntu' && targetDesktop === 'ubuntu-kde'
           ? 'ubuntu-kde'
           : distroToBoot;
-      const activeManifest = await adapter.loadManifest(manifestId as DistributionId);
+      const activeManifest = manifests[manifestId] || await adapter.loadManifest(manifestId as DistributionId);
 
       // Check validation policy: do not allow booting placeholder or unvalidated images
       if (

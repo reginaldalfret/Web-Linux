@@ -630,7 +630,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
       // Keep state as 'booting' until Wayland window table is registered
       this.updateStatus({
-        state: 'booting',
+        state: this.status.waylandActive || this.status.state === 'running' ? 'running' : 'booting',
         networkConnected: options.enableNetworking,
       });
 
@@ -1086,44 +1086,6 @@ EOF
 chmod +x /ubuntu/usr/local/bin/ubuntu-kde-session
 fi`;
 
-    const qt6VirglPatchScript =
-`for d in /arch /opensuse /fedora /alpine /debian; do
-  if [ -d "$d" ]; then
-    mkdir -p "$d/root/.config"
-    printf '[Basic Settings]\\nIndexing-Enabled=false\\n' > "$d/root/.config/baloofilerc"
-    rm -f "$d/usr/share/dbus-1/system-services/org.freedesktop.UDisks2.service" 2>/dev/null || true
-  fi
-  if [ -x "$d/usr/bin/systemsettings" ]; then
-    cat <<'WRAP' > "$d/usr/local/bin/systemsettings"
-#!/bin/sh
-if [ -f /tmp/runtime-root/rvgpu-0.ready ]; then
-  export GALLIUM_DRIVER=virpipe
-  export VTEST_SOCKET_NAME=/tmp/runtime-root/rvgpu-0
-  unset QT_QUICK_BACKEND QMLSCENE_DEVICE LIBGL_ALWAYS_SOFTWARE
-fi
-exec /usr/bin/systemsettings "$@"
-WRAP
-    chmod +x "$d/usr/local/bin/systemsettings"
-  fi
-done
-for f in /arch/usr/local/bin/arch-kde-session /opensuse/usr/local/bin/opensuse-kde-session /fedora/usr/local/bin/fedora-kde-session /alpine/usr/local/bin/alpine-kde-session; do
-  if [ -f "$f" ]; then
-    sed -i '/export DISPLAY=:0/d' "$f"
-    sed -i 's/export NO_AT_BRIDGE=1/export NO_AT_BRIDGE=1 QT_ACCESSIBILITY=0/' "$f"
-    if ! grep -q "NO_AT_BRIDGE" "$f"; then
-      sed -i '/export QT_QPA_PLATFORM=wayland/a\\export NO_AT_BRIDGE=1 QT_ACCESSIBILITY=0' "$f"
-    fi
-    sed -i 's/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext LIBGL_ALWAYS_SOFTWARE=1 nohup plasmashell/QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext nohup plasmashell/g' "$f"
-    if ! grep -q "dbus-update-activation-environment" "$f"; then
-      sed -i '/export VTEST_SOCKET_NAME=/a\\  unset LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND QMLSCENE_DEVICE\\n  command -v dbus-update-activation-environment >/dev/null 2>&1 && dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>/dev/null || true' "$f"
-    fi
-  fi
-done
-if [ -f /debian/usr/local/bin/desktop ]; then
-  sed -i 's/unset QT_QUICK_BACKEND$/unset QT_QUICK_BACKEND LIBGL_ALWAYS_SOFTWARE QMLSCENE_DEVICE/' /debian/usr/local/bin/desktop
-  sed -i 's/dbus-update-activation-environment __EGL_VENDOR_LIBRARY_FILENAMES=\\/nonexistent/dbus-update-activation-environment GALLIUM_DRIVER VTEST_SOCKET_NAME 2>\\/dev\\/null || true/' /debian/usr/local/bin/desktop
-fi`;
-
     if (!targetDesktop || targetDesktop === 'gnome') await this.runCommand(gnomeSessionScript, 5000);
     if (!targetDesktop || targetDesktop === 'xfce') await this.runCommand(xfceSessionScript, 5000);
     if (!targetDesktop || targetDesktop === 'ubuntu-gnome') await this.runCommand(ubuntuGnomeSessionScript, 5000);
@@ -1428,6 +1390,9 @@ done`;
   }
 
   private async ensureRuntimeScripts(): Promise<void> {
+    if (typeof window !== 'undefined' && (window as any).linux && (window as any).jitcache && (window as any).rvDisplay) {
+      return;
+    }
     const scripts = [
       '/display.js',
       '/linux.js',
