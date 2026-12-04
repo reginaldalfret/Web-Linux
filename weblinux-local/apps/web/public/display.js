@@ -334,20 +334,19 @@
   // and the frames and the switcher over that, in one box that can go fullscreen as a whole. The bar above it
   // has the page's own controls (shown while a window server runs).
   let stage = null, bar = null;
-  const setup = () => {
-    const sc = screen();
-    stage = document.createElement("div");
-    stage.id = "rv-stage";
-    bar = document.createElement("div");
-    bar.id = "rv-bar";
-    bar.style.display = "none";
-    if (sc && sc.parentNode) {
-      sc.parentNode.insertBefore(bar, sc);
-      sc.parentNode.insertBefore(stage, sc);
-      stage.appendChild(sc);
-    } else {
-      document.body.appendChild(stage);
-    }
+  let extBackend = null, backendKind = "webgl2", backendInitStarted = false;
+  const requestedBackend = () => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const raw = (q.get("graphics") || q.get("backend") || "").toLowerCase();
+      if (raw === "webgpu" || raw === "webgl2" || raw === "software" || raw === "auto") return raw;
+      if (window.rvGraphicsConfig && window.rvGraphicsConfig.backend) return window.rvGraphicsConfig.backend;
+      const saved = localStorage.getItem("weblinux.graphics.backend");
+      if (saved === "webgpu" || saved === "webgl2" || saved === "software" || saved === "auto") return saved;
+    } catch {}
+    return "auto";
+  };
+  const initWebGL2Sync = () => {
     canvas = document.createElement("canvas");
     canvas.id = "display-canvas";
     canvas.style.cssText = "position: absolute; left: 0; top: 0; display: none; pointer-events: none; background: #1d2b36;";
@@ -394,10 +393,47 @@
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    backendKind = "webgl2";
     return true;
+  };
+  const setup = () => {
+    const sc = screen();
+    stage = document.createElement("div");
+    stage.id = "rv-stage";
+    bar = document.createElement("div");
+    bar.id = "rv-bar";
+    bar.style.display = "none";
+    if (sc && sc.parentNode) {
+      sc.parentNode.insertBefore(bar, sc);
+      sc.parentNode.insertBefore(stage, sc);
+      stage.appendChild(sc);
+    } else {
+      document.body.appendChild(stage);
+    }
+    const req = requestedBackend();
+    if (req !== "webgl2" && window.rvGraphics && typeof window.rvGraphics.createBackend === "function"
+        && (req === "webgpu" || req === "software" || (req === "auto" && "gpu" in navigator))) {
+      backendInitStarted = true;
+      window.rvGraphics.createBackend(stage, req).then((res) => {
+        extBackend = res.backend;
+        backendKind = res.resolved;
+        canvas = extBackend.canvas;
+        window.rvDisplayBackend = extBackend;
+        if (res.fallbackReason) say("display: backend fallback (" + res.resolved + "): " + res.fallbackReason);
+        else say("display: graphics backend active: " + res.resolved);
+      }).catch((err) => {
+        say("display: external backend init failed (" + (err && err.message || err) + "); using WebGL2");
+        initWebGL2Sync();
+      });
+      return true;
+    }
+    return initWebGL2Sync();
   };
 
   const newTexture = (w, h) => {
+    if (extBackend) {
+      return extBackend.createTexture(w, h);
+    }
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -628,6 +664,19 @@
   const align = (v, t) => {
     let changed = false;
     const [w, h, scale] = screenNow = serverSize(v, t);
+    const box = getScreenBox();
+    if (extBackend) {
+      const cssW = box ? box.width : w;
+      const cssH = box ? box.height : h;
+      const pw = Math.max(1, Math.round(w * scale)), ph = Math.max(1, Math.round(h * scale));
+      if (canvas.width !== pw || canvas.height !== ph || cssW !== lastAlignW || cssH !== lastAlignH) {
+        lastAlignW = cssW;
+        lastAlignH = cssH;
+        extBackend.resize(w, h, scale, cssW, cssH);
+        changed = true;
+      }
+      return changed;
+    }
     if (canvas.width !== w * scale || canvas.height !== h * scale) {
       canvas.width = w * scale;
       canvas.height = h * scale;
@@ -640,7 +689,6 @@
       gl.uniform2f(uniforms.screen, w, h);
       changed = true;
     }
-    const box = getScreenBox();
     if (box) {
       if (box.width !== lastAlignW || box.height !== lastAlignH) {
         lastAlignW = box.width;
@@ -692,6 +740,21 @@
     }
     cursorSerial = -1;
     guestSerial = -1;
+    if (extBackend) {
+      for (const s of surfaces.values()) {
+        if (s && s.texture) extBackend.deleteTexture(s.texture);
+      }
+      for (const g of fx.ghosts) extBackend.deleteTexture(g.texture);
+      if (consoleSurface.texture) {
+        extBackend.deleteTexture(consoleSurface.texture);
+        consoleSurface.texture = null;
+      }
+      if (canvas) canvas.style.display = "none";
+      surfaces.clear();
+      fx.prev.clear(); fx.anims.clear(); fx.ghosts = []; fx.closing = []; fx.cur.clear();
+      clearChrome();
+      return;
+    }
     for (const s of surfaces.values()) {
       if (s && s.texture) {
         gl.deleteTexture(s.texture);
@@ -810,7 +873,7 @@
     const focusNow = v.getUint32(t + H_FOCUS, true);
     const appsSerialNow = table.version >= 3 ? v.getUint32(t + H_APPS_SERIAL, true) : 0;
     const kbdStatusNow = v.getUint32(t + H_KBD_STATUS, true);
-    const hasFxAnim = fx.anims.size > 0 || fx.ghosts.length > 0 || fx.closing.size > 0 || !!fx.slide;
+    const hasFxAnim = fx.anims.size > 0 || fx.ghosts.length > 0 || fx.closing.length > 0 || !!fx.slide;
     let dirtyScene = !glDrawnOnce || showConsole || hasFxAnim || focusNow !== lastFocusRendered
       || desktopNow !== lastDesktopRendered || appsSerialNow !== lastAppsSerialRendered
       || kbdStatusNow !== lastKbdStatusRendered || now < statusUntil;
@@ -862,7 +925,8 @@
         // The GPU's texture, as it is: nothing to upload. (A slot that was a wl_shm window before lets its
         // texture go.)
         if (surface && surface.texture) {
-          gl.deleteTexture(surface.texture);
+          if (extBackend) extBackend.deleteTexture(surface.texture);
+          else gl.deleteTexture(surface.texture);
         }
         const before = surface && surface.gpu && surface.id === s.id ? surface.present : -1;
         const res = s.buffer % 0x100000000, pid = Math.floor(s.buffer / 0x100000000);
@@ -885,7 +949,7 @@
           surface.present = nextPresent;
           surface.seq = seqFast;
         } else {
-          surface = { id: s.id, texture: null, gpu: g, w: s.bw, h: s.bh, present: nextPresent, filter: gl.NEAREST, seq: seqFast };
+          surface = { id: s.id, texture: null, gpu: g, w: s.bw, h: s.bh, present: nextPresent, filter: 0x2600, seq: seqFast };
           surfaces.set(i, surface);
           dirtyScene = true;
         }
@@ -907,49 +971,81 @@
         surface = null;
         dirtyScene = true;
       }
+      const TEX_NEAREST = 0x2600, TEX_LINEAR = 0x2601;
       if (!surface) {
-        surface = { id: s.id, texture: newTexture(s.bw, s.bh), w: s.bw, h: s.bh, present: 0, filter: gl.NEAREST, seq: -1, lastSlot: null };
+        surface = { id: s.id, texture: newTexture(s.bw, s.bh), w: s.bw, h: s.bh, present: 0, filter: TEX_NEAREST, seq: -1, lastSlot: null };
         surfaces.set(i, surface);
         dirtyScene = true;
       }
       // Sharp where a buffer pixel is a whole number of the canvas's (a scale-2 buffer on a scale-2 screen, or a
       // scale-1 buffer doubled), smoothed where it is not (a viewport's destination size, say).
       const ratio = screenNow[2] * s.w / s.bw;
-      const filter = Math.abs(ratio - Math.round(ratio)) < 0.01 ? gl.NEAREST : gl.LINEAR;
+      const filter = Math.abs(ratio - Math.round(ratio)) < 0.01 ? TEX_NEAREST : TEX_LINEAR;
       const needFilter = filter !== surface.filter;
       const needResize = surface.w !== s.bw || surface.h !== s.bh;
       const needUpload = s.present !== surface.present || needResize;
       if (needFilter || needResize || needUpload) {
         dirtyScene = true;
-        gl.bindTexture(gl.TEXTURE_2D, surface.texture);
-        if (needFilter) {
-          surface.filter = filter;
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-        }
-        if (needResize) {
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, s.bw, s.bh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-          surface.w = s.bw;
-          surface.h = s.bh;
-          surface.present = 0;	// (everything again)
-        }
-        if (s.present !== surface.present) {
-          const rects = surface.present === 0 || s.damage === null ? [[0, 0, s.bw, s.bh]] : s.damage;
-          const totalBytes = s.stride * s.bh;
-          const srcView = s.buffer + totalBytes <= buffer.byteLength ? new Uint8Array(buffer, s.buffer, totalBytes) : null;
-          for (const r of rects) {
-            const x = Math.max(0, r[0]), y = Math.max(0, r[1]);
-            const w = Math.min(s.bw, r[0] + r[2]) - x, h = Math.min(s.bh, r[1] + r[3]) - y;
-            if (w > 0 && h > 0) {
-              frameBytes += upload(buffer, s.buffer, s.stride, x, y, w, h, srcView);
-              frameRects++;
-            }
+        if (extBackend) {
+          if (needFilter) {
+            surface.filter = filter;
+            extBackend.setFilter(surface.texture, filter === TEX_NEAREST);
           }
-          frameFull += totalBytes;
-          surface.present = s.present;
-          stats.uploads++;
-          Atomics.store(w32, (at + S_UPLOADED) / 4, s.present);
-          ringBell();
+          if (needResize) {
+            extBackend.resizeTexture(surface.texture, s.bw, s.bh);
+            surface.w = s.bw;
+            surface.h = s.bh;
+            surface.present = 0;
+          }
+          if (s.present !== surface.present) {
+            const rects = surface.present === 0 || s.damage === null ? [[0, 0, s.bw, s.bh]] : s.damage;
+            const totalBytes = s.stride * s.bh;
+            const srcView = s.buffer + totalBytes <= buffer.byteLength ? new Uint8Array(buffer, s.buffer, totalBytes) : null;
+            for (const r of rects) {
+              const x = Math.max(0, r[0]), y = Math.max(0, r[1]);
+              const w = Math.min(s.bw, r[0] + r[2]) - x, h = Math.min(s.bh, r[1] + r[3]) - y;
+              if (w > 0 && h > 0) {
+                frameBytes += extBackend.uploadRect(surface.texture, buffer, s.buffer, s.stride, x, y, w, h, srcView);
+                frameRects++;
+              }
+            }
+            frameFull += totalBytes;
+            surface.present = s.present;
+            stats.uploads++;
+            Atomics.store(w32, (at + S_UPLOADED) / 4, s.present);
+            ringBell();
+          }
+        } else {
+          gl.bindTexture(gl.TEXTURE_2D, surface.texture);
+          if (needFilter) {
+            surface.filter = filter;
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+          }
+          if (needResize) {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, s.bw, s.bh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+            surface.w = s.bw;
+            surface.h = s.bh;
+            surface.present = 0;	// (everything again)
+          }
+          if (s.present !== surface.present) {
+            const rects = surface.present === 0 || s.damage === null ? [[0, 0, s.bw, s.bh]] : s.damage;
+            const totalBytes = s.stride * s.bh;
+            const srcView = s.buffer + totalBytes <= buffer.byteLength ? new Uint8Array(buffer, s.buffer, totalBytes) : null;
+            for (const r of rects) {
+              const x = Math.max(0, r[0]), y = Math.max(0, r[1]);
+              const w = Math.min(s.bw, r[0] + r[2]) - x, h = Math.min(s.bh, r[1] + r[3]) - y;
+              if (w > 0 && h > 0) {
+                frameBytes += upload(buffer, s.buffer, s.stride, x, y, w, h, srcView);
+                frameRects++;
+              }
+            }
+            frameFull += totalBytes;
+            surface.present = s.present;
+            stats.uploads++;
+            Atomics.store(w32, (at + S_UPLOADED) / 4, s.present);
+            ringBell();
+          }
         }
       }
       if (surface.seq !== seqFast) {
@@ -976,8 +1072,65 @@
       lastAppsSerialRendered = appsSerialNow;
       lastKbdStatusRendered = kbdStatusNow;
       stats.renders++;
-      restoreState();
       const hasBgLayer = nativeShell && windows.some((s) => s.kind === KIND_LAYER && s.layer === 0 && !(s.flags & F_MINIMIZED));
+      let byId = null;
+      if (extBackend) {
+        extBackend.beginScene(!hasBgLayer, screenNow[0], screenNow[1]);
+        if (!hasBgLayer) {
+          const T = theme();
+          const wp = T && T.wallpaper(screenNow[0] * screenNow[2], screenNow[1] * screenNow[2]);
+          if (wp && wp.bitmap) {
+            extBackend.drawWallpaper(wp.bitmap, wp.serial, wp.fill, wp.bitmap.width, wp.bitmap.height, screenNow[0], screenNow[1]);
+          }
+        }
+        if (showConsole && fb && fb.pixels + fb.height * fb.stride <= buffer.byteLength) {
+          if (!consoleSurface.texture || consoleSurface.w !== fb.width || consoleSurface.h !== fb.height) {
+            if (consoleSurface.texture) extBackend.deleteTexture(consoleSurface.texture);
+            consoleSurface.texture = extBackend.createTexture(fb.width, fb.height);
+            consoleSurface.w = fb.width;
+            consoleSurface.h = fb.height;
+          }
+          stats.consoleBytes += extBackend.uploadRect(consoleSurface.texture, buffer, fb.pixels, fb.stride, 0, 0, fb.width, fb.height);
+          const k = Math.min(screenNow[0] / fb.width, screenNow[1] / fb.height);
+          extBackend.drawQuad(consoleSurface.texture, (screenNow[0] - fb.width * k) / 2, (screenNow[1] - fb.height * k) / 2, fb.width * k, fb.height * k, false, false, true, 1);
+        }
+        windows.sort((a, b) => a.z - b.z);
+        byId = new Map();
+        for (const s of windows) byId.set(s.id, s);
+        fxBegin(windows, now);
+        for (const s of windows) {
+          const top = topOf(s, byId), f = top ? fx.cur.get(top.id) : null;
+          if (hiddenBy(s, byId) && !(f && f.show)) {
+            if (Atomics.exchange(w32, (s.at + S_SHOWN) / 4, s.present) !== s.present) ringBell();
+            s.sx = s.x; s.sy = s.y; continue;
+          }
+          let x = s.x, y = s.y;
+          if (s.kind === KIND_SUBSURFACE) {
+            for (let p = byId.get(s.parent); p; p = p.kind === KIND_SUBSURFACE ? byId.get(p.parent) : null) { x += p.x; y += p.y; }
+          }
+          s.sx = x; s.sy = y;
+          const g = s.surface.gpu;
+          const swiz = g ? !!g.bgra : !(s.format === FORMAT_ABGR8888 || s.format === FORMAT_XBGR8888);
+          const flip = !!(g && g.flipY);
+          const opaque = s.format === FORMAT_XRGB8888 || s.format === FORMAT_XBGR8888 || !!g;
+          const r = f ? fxRect(f, x, y, s.w, s.h) : null;
+          const tex = g ? g.texture : s.surface.texture;
+          extBackend.drawQuad(tex, r ? r[0] : x, r ? r[1] : y, r ? r[2] : s.w, r ? r[3] : s.h, swiz, flip, opaque, r ? f.alpha : 1, screenNow[0], screenNow[1]);
+          const tr = top ? geometryRect(top) : [x, y, s.w, s.h];
+          s.surface.last = { rect: [x, y, s.w, s.h], center: [tr[0] + tr[2] / 2, tr[1] + tr[3] / 2], top: s.kind === KIND_TOPLEVEL, kind: s.kind, opaque, when: now };
+          const shown = g && g.present ? g.present : s.present;
+          if (Atomics.exchange(w32, (s.at + S_SHOWN) / 4, shown) !== shown) ringBell();
+        }
+        drawGhosts(now);
+        extBackend.endScene();
+        lastWindows = windows;
+        chromeFrame(windows, buffer, t, v, byId);
+        embedFrame(windows, buffer, t, v);
+        fxFrames(now);
+        barFrame(v, t);
+        panelFrame(v, t);
+      } else {
+      restoreState();
       if (!hasBgLayer) {
         // Draw: the frame buffer at the bottom (surface 0), then the windows in their order.
         gl.clearColor(0.11, 0.17, 0.21, 1);
@@ -1004,7 +1157,7 @@
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
       windows.sort((a, b) => a.z - b.z);
-      const byId = new Map();
+      byId = new Map();
       for (const s of windows) {
         byId.set(s.id, s);
       }
@@ -1074,7 +1227,8 @@
           ringBell();
         }
       }
-      drawGhosts(now);
+        drawGhosts(now);
+      }
       lastWindows = windows;
       chromeFrame(windows, buffer, t, v, byId);
       embedFrame(windows, buffer, t, v);
@@ -1155,6 +1309,21 @@
   let readFbo = null;
   const thumbnail = (id, w, h) => {
     let surface = null;
+    if (extBackend) {
+      for (const s of surfaces.values()) {
+        if (s && s.texture) extBackend.deleteTexture(s.texture);
+      }
+      for (const g of fx.ghosts) extBackend.deleteTexture(g.texture);
+      if (consoleSurface.texture) {
+        extBackend.deleteTexture(consoleSurface.texture);
+        consoleSurface.texture = null;
+      }
+      if (canvas) canvas.style.display = "none";
+      surfaces.clear();
+      fx.prev.clear(); fx.anims.clear(); fx.ghosts = []; fx.closing = []; fx.cur.clear();
+      clearChrome();
+      return;
+    }
     for (const s of surfaces.values()) {
       if (s.id === id) {
         surface = s;
@@ -1230,7 +1399,8 @@
                        dur: (last.kind === KIND_POPUP ? 120 : 200) * c.f, popup: last.kind === KIND_POPUP });
       return;
     }
-    gl.deleteTexture(surface.texture);
+    if (extBackend) extBackend.deleteTexture(surface.texture);
+    else gl.deleteTexture(surface.texture);
   };
   const geometryRect = (t) => [t.x + t.geometry[0], t.y + t.geometry[1], t.geometry[2], t.geometry[3]];
   // Once per frame, before drawing: start the animations that what changed calls for, and work out every window's
@@ -1327,12 +1497,17 @@
     for (let i = fx.ghosts.length - 1; i >= 0; i--) {
       const g = fx.ghosts[i], p = ease((now - g.t0) / g.dur);
       if (now - g.t0 >= g.dur) {
-        gl.deleteTexture(g.texture);
+        if (extBackend) extBackend.deleteTexture(g.texture);
+        else gl.deleteTexture(g.texture);
         fx.ghosts.splice(i, 1);
         continue;
       }
       const k = g.popup ? 1 : lerp(1, 0.9, p);
       const r = fxRect({ center: g.center, sx: k, sy: k, tx: 0, ty: 0 }, ...g.rect);
+      if (extBackend) {
+        extBackend.drawQuad(g.texture, r[0], r[1], r[2], r[3], true, false, g.opaque, 1 - p, screenNow[0], screenNow[1]);
+        continue;
+      }
       gl.bindTexture(gl.TEXTURE_2D, g.texture);
       gl.uniform1i(uniforms.swizzle, 1);
       gl.uniform1i(uniforms.opaque, g.opaque ? 1 : 0);
@@ -1340,7 +1515,7 @@
       gl.uniform4f(uniforms.rect, r[0], r[1], r[2], r[3]);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
-    gl.uniform1f(uniforms.fade, 1);
+    if (!extBackend) gl.uniform1f(uniforms.fade, 1);
   };
   // The frames go with their windows: the same transform in CSS (and closing frames fade out with their ghosts).
   const fxFrames = (now) => {
@@ -3709,7 +3884,7 @@ html.rv-desk, html.rv-desk body { background: #11111b; color-scheme: dark; }
       if (!os && window.linuxOs) {
         os = window.linuxOs;
       }
-      if (table && gl) {
+      if (table && (gl || extBackend)) {
         frame();
       }
     } catch (error) {
@@ -3721,6 +3896,7 @@ html.rv-desk, html.rv-desk body { background: #11111b; color-scheme: dark; }
 
   window.rvDisplay = {
     active: () => active,
+    backend: () => backendKind,
     clipboard,
     // An order for the server, as the frames send them (README: the orders ring): for scripts and tests.
     order: (op, id, a = 0, b = 0, c = 0) => order(op, id, a, b, c),

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import './runtime/graphics';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { Landing } from './pages/Landing';
@@ -146,7 +147,7 @@ export const App: React.FC = () => {
           : distroToBoot === 'ubuntu' && targetDesktop === 'ubuntu-kde'
           ? 'ubuntu-kde'
           : distroToBoot;
-      const activeManifest = manifests[manifestId] || await adapter.loadManifest(manifestId as DistributionId);
+      const activeManifest = manifests.find((m) => m.id === manifestId) || await adapter.loadManifest(manifestId as DistributionId);
 
       // Check validation policy: do not allow booting placeholder or unvalidated images
       if (

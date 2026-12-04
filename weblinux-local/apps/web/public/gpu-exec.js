@@ -1659,25 +1659,35 @@
           // The bitmap into this context's texture for that resource: GPU memory to GPU memory.
           const t0 = performance.now();
           let t = imported.get(m.res);
-          if (!t) {
-            t = { texture: gl.createTexture(), w: 0, h: 0 };
-            gl.bindTexture(gl.TEXTURE_2D, t.texture);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-            imported.set(m.res, t);
-          }
-          gl.bindTexture(gl.TEXTURE_2D, t.texture);
-          gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
-          gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
-          gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
-          if (t.w === m.w && t.h === m.h) {
-            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, m.bitmap);
+          const extBackend = !gl && window.rvDisplayBackend;
+          if (extBackend) {
+            const handle = extBackend.importBitmap(t ? t.texture : null, m.bitmap, m.w, m.h);
+            if (!t) {
+              t = { texture: handle, w: m.w, h: m.h };
+              imported.set(m.res, t);
+            }
+            m.bitmap.close();
           } else {
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, m.bitmap);
+            if (!t) {
+              t = { texture: gl.createTexture(), w: 0, h: 0 };
+              gl.bindTexture(gl.TEXTURE_2D, t.texture);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+              gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+              imported.set(m.res, t);
+            }
+            gl.bindTexture(gl.TEXTURE_2D, t.texture);
+            gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+            gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+            gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+            if (t.w === m.w && t.h === m.h) {
+              gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, m.bitmap);
+            } else {
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, m.bitmap);
+            }
+            m.bitmap.close();
           }
-          m.bitmap.close();
           t.w = m.w;
           t.h = m.h;
           t.present = m.frame;
