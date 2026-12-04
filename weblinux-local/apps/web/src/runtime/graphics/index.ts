@@ -4,9 +4,11 @@ export * from './WebGL2Backend';
 export * from './SoftwareBackend';
 export * from './GraphicsManager';
 export * from './GraphicsBenchmark';
+export * from './WebGPUGuestPrototype';
 
 import { graphicsManager } from './GraphicsManager';
 import { runGraphicsBackendComparison } from './GraphicsBenchmark';
+import { runPhase28BComparison } from './WebGPUGuestPrototype';
 
 if (typeof window !== 'undefined') {
   (window as any).rvGraphics = {
@@ -19,5 +21,6 @@ if (typeof window !== 'undefined') {
     getBackendKind: () => graphicsManager.getActiveBackend()?.kind || 'webgl2',
     getFallbackReason: () => graphicsManager.getFallbackReason(),
     runBenchmark: () => runGraphicsBackendComparison(),
+    runGuestPrototypeBenchmark: () => runPhase28BComparison(),
   };
 }
