@@ -49,6 +49,13 @@
   const SAVE_LIMIT = 0.85;         // a save is not made if the storage would then be fuller than this share of the quota
   const BLOCK = 65536;             // the index is written in blocks of this many bytes, those that changed
   const CHUNK = 8 * 1048576;       // records are sent to the saver in pieces of this size
+  const stats = {
+    bytesRestored: 0,
+    bytesStored: 0,
+    loadMs: 0,
+    rejected: 0,
+    compacted: 0,
+  };
 
   /// An empty store: room for `megabytes` MiB of records, places for `places` of them (a power of two, at least
   /// twice as many as will be kept).
@@ -161,6 +168,7 @@
   function restore(bytes, megabytes) {
     bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     if (bytes.length < HEAD) {
+      stats.rejected++;
       return null;
     }
     const head = new Int32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + HEAD));
@@ -169,15 +177,32 @@
     // index is of the save before, and what comes after `used` is not looked at.)
     if (head[0] != MAGIC || head[7] != VERSION || places <= 0 || (places & (places - 1)) != 0 || used < 0 ||
         bytes.length < HEAD + 32 * places + used || used > Math.floor(megabytes * 1048576)) {
+      stats.rejected++;
       return null;
     }
     const buffer = create(megabytes, places);
     const words = new Int32Array(buffer);
     new Uint8Array(buffer).set(bytes.subarray(HEAD, HEAD + 32 * places + used), HEAD);
+    let actualRecords = 0;
+    for (let i = 0; i < places; i++) {
+      const at = (HEAD + 32 * i) >> 2;
+      const off = words[at + 4];
+      const len = words[at + 5];
+      if (len < 0 || (len > 0 && (off < 0 || off + len > used))) {
+        stats.rejected++;
+        return null;
+      }
+      if (len > 0) actualRecords++;
+    }
+    if (actualRecords > places || (head[5] >= 0 && actualRecords !== head[5])) {
+      stats.rejected++;
+      return null;
+    }
     words[4] = used;
-    words[5] = head[5];
+    words[5] = actualRecords;
     words[6] = head[6];
     words[8] = head[8];
+    stats.bytesRestored += used;
     return buffer;
   }
 
@@ -348,6 +373,7 @@
   /// How much room in the browser's storage it may take is decided here (budget()), and it stops being kept at
   /// the first sign that the storage is short or gone (see the head of this file); then it lives in memory.
   async function open(options) {
+    const tOpen0 = typeof performance !== "undefined" ? performance.now() : Date.now();
     const log = options.log || (() => {});
     const wanted = options.megabytes || 128;
     let buffer = null, from = "empty";
@@ -429,7 +455,9 @@
       buffer = create(megabytes);
     }
     const i = info(buffer);
-    log("[JIT cache]: " + from + ", " + i.records + " records, " + (i.used >> 20) + " of " + (i.capacity >> 20) + " MiB");
+    stats.loadMs = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - tOpen0);
+    stats.compacted += compacted;
+    log("[JIT cache]: " + from + ", " + i.records + " records, " + (i.used >> 20) + " of " + (i.capacity >> 20) + " MiB (" + stats.loadMs + " ms)");
 
     if (persist) {
       let saver = null, ended = false;
@@ -539,6 +567,7 @@
               }
             }
             await ask({ op: "write", writes: index_writes, size: index.length + used }, index_writes.map((w) => w.data.buffer));
+            stats.bytesStored += need;
             log("[JIT cache]: saved, " + info(buffer).records + " records, " + (used >> 20) + " MiB (" +
                 Math.round(need / 1048576 * 10) / 10 + " MiB written); " + info(buffer).found + " found this visit");
             saved = now.added;
@@ -577,5 +606,5 @@
   }
 
   Object.assign(exports, { create, info, snapshot, head_and_index, restore, full, compact, next_visit, open, fetch_image,
-                           sha256, budget, changed_blocks, room_for, storage_estimate });
+                           sha256, budget, changed_blocks, room_for, storage_estimate, stats });
 })(typeof module != "undefined" ? module.exports : (globalThis.jitcache = {}));
