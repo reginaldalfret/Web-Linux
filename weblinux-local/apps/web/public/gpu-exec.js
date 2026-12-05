@@ -1222,6 +1222,9 @@
   };
 
   const renderer = (gl) => {
+    if (!gl) {
+      return typeof window !== "undefined" && window.rvDisplayBackend ? "WebGPU (external backend)" : "none";
+    }
     const ext = gl.getExtension("WEBGL_debug_renderer_info");
     return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
   };
@@ -1752,7 +1755,8 @@
         probe = await probeAdapter(navigator.gpu);
       }
     }
-    const choice = selectExec({ override, site, hasGpu: !!navigator.gpu, hasGL2: !!gl, browserOk: browserAllowed(navigator), probe });
+    const hasOffscreenGL2 = typeof OffscreenCanvas !== "undefined" && !!new OffscreenCanvas(1, 1).getContext("webgl2");
+    const choice = selectExec({ override, site, hasGpu: !!navigator.gpu, hasGL2: !!gl || hasOffscreenGL2, browserOk: browserAllowed(navigator), probe });
     stats.select = choice;
     console.log("gpu-exec: " + choice.exec + " (" + choice.why + ")");
     return choice;
@@ -1765,8 +1769,9 @@
   gpuChannel.onmessage = (event) => {
     const m = event.data;
     const os = window.linuxOs, d = window.rvDisplay;
+    const extBackend = typeof window !== "undefined" && window.rvDisplayBackend;
     // (?gpu=off: no executor; the machine's programs then draw in software, as on a page without a GPU)
-    if (mode === "off" || !m || m.type !== "gpu" || (m.version !== 1 && m.version !== 2) || started || !os || !os.memory || !d || !d.gl) {
+    if (mode === "off" || !m || m.type !== "gpu" || (m.version !== 1 && m.version !== 2) || started || !os || !os.memory || !d || (!d.gl && !extBackend)) {
       return;
     }
     chooseExec(d.gl).then((choice) => {

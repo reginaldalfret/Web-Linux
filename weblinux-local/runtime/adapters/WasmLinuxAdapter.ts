@@ -1109,7 +1109,7 @@ fi`;
 `sysctl -w vm.dirty_background_ratio=10 vm.dirty_ratio=25 vm.dirty_expire_centisecs=1500 vm.vfs_cache_pressure=50 >/dev/null 2>&1 || true
 for d in ${tuneDirs}; do
   [ -d "$d" ] || continue
-  [ -f "$d/etc/.weblinux-p291-tuned" ] && continue
+  [ -f "$d/etc/.weblinux-p30-rhi6" ] && continue
   if [ "$d" != "/ubuntu" ] && [ ! -f "$d/etc/.weblinux-virgl-v23" ]; then
     mkdir -p "$d/root/.config" "$d/root/.cache/qmlcache" "$d/root/.cache/mesa_shader_cache"
     printf '[Basic Settings]\\nIndexing-Enabled=false\\n' > "$d/root/.config/baloofilerc"
@@ -1164,7 +1164,16 @@ for d in ${tuneDirs}; do
       sed -i '/export QT_QPA_PLATFORM=/a\\export QV4_FORCE_INTERPRETER=1 QSG_RENDER_LOOP=basic' "$f" 2>/dev/null || true
     fi
   done
-  touch "$d/etc/.weblinux-p291-tuned"
+  for f in "$d/usr/local/bin/arch-kde-session" "$d/usr/local/bin/opensuse-kde-session" "$d/usr/local/bin/fedora-kde-session" "$d/usr/local/bin/alpine-kde-session"; do
+    if [ -f "$f" ]; then
+      sed -i '/^if .*QSG_RHI_BACKEND=opengl/d' "$f" 2>/dev/null || true
+      if ! grep -q 'QSG_RHI_BACKEND=opengl' "$f"; then
+        sed -i '/nohup plasmashell/d' "$f" 2>/dev/null || true
+        printf 'if [ -f "$XDG_RUNTIME_DIR/rvgpu-0.ready" ]; then\n  QSG_INFO=1 QSG_RHI_BACKEND=opengl nohup plasmashell --no-respawn > /root/plasma-shell.log 2> /root/qt.log &\nelse\n  QT_QUICK_BACKEND=software QMLSCENE_DEVICE=softwarecontext nohup plasmashell --no-respawn > /root/plasma-shell.log 2> /root/qt.log &\nfi\n' >> "$f"
+      fi
+    fi
+  done
+  touch "$d/etc/.weblinux-p30-rhi6"
 done`;
       await this.runCommand(combinedTuneScript, 5000);
     }
