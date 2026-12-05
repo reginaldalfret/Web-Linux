@@ -12,6 +12,7 @@ export const OPFS_META_MAGIC = 0x52564d31; // "RVM1"
 export const OPFS_META_VERSION = 1;
 export const OPFS_META_SLOT_SIZE = 64;
 export const OPFS_META_TOTAL_SIZE = OPFS_META_SLOT_SIZE * 2; // 128 bytes (Slot A + Slot B)
+export const OPFS_MAP_SLOTS = 2; // Dual-generation block map slots (slot = generation % 2)
 
 export const OPFS_FLAG_DIRTY = 1 << 0;
 
@@ -204,5 +205,98 @@ export function selectRecoverySlot(
     reason: interruptedHigher
       ? `Rolled back interrupted generation to verified clean generation ${winner.slot.generation}`
       : `Verified clean metadata generation ${winner.slot.generation}`,
+  };
+}
+
+export function mapSlotOffset(headingSize: number, mapByteLength: number, generation: number): number {
+  return headingSize + (generation % OPFS_MAP_SLOTS) * mapByteLength;
+}
+
+export interface MapRecoveryResult extends RecoveryDecision {
+  mapBytes: Uint8Array | null;
+}
+
+/**
+ * Crash-safe two-phase recovery across dual-slot metadata AND dual-slot block maps.
+ * Verifies the map CRC32 against the selected clean generation and never silently
+ * accepts a partially overwritten or corrupted block map.
+ */
+export function selectCrashSafeRecovery(
+  metaBytes: Uint8Array,
+  readMapSlot: (generation: number) => Uint8Array | null,
+  expectedPieceCount: number,
+  expectedPieceSize: number
+): MapRecoveryResult {
+  if (metaBytes.byteLength < OPFS_META_TOTAL_SIZE) {
+    return {
+      status: 'uninitialized',
+      selectedSlotIndex: -1,
+      activeGeneration: 0,
+      places: 0,
+      mapCrc32: 0,
+      mapBytes: null,
+      reason: 'Metadata file absent or smaller than dual-slot header',
+    };
+  }
+
+  const slotA = decodeMetaSlot(metaBytes.subarray(0, OPFS_META_SLOT_SIZE));
+  const slotB = decodeMetaSlot(metaBytes.subarray(OPFS_META_SLOT_SIZE, OPFS_META_TOTAL_SIZE));
+  const isCompatible = (s: MetaSlot) =>
+    s.valid && s.pieceCount === expectedPieceCount && s.pieceSize === expectedPieceSize;
+
+  const cleanCandidates: Array<{ idx: 0 | 1; slot: MetaSlot }> = [];
+  if (isCompatible(slotA) && !slotA.dirty) cleanCandidates.push({ idx: 0, slot: slotA });
+  if (isCompatible(slotB) && !slotB.dirty) cleanCandidates.push({ idx: 1, slot: slotB });
+
+  if (cleanCandidates.length === 0) {
+    const anyDirty = (isCompatible(slotA) && slotA.dirty) || (isCompatible(slotB) && slotB.dirty);
+    return {
+      status: anyDirty ? 'corrupted' : 'uninitialized',
+      selectedSlotIndex: -1,
+      activeGeneration: 0,
+      places: 0,
+      mapCrc32: 0,
+      mapBytes: null,
+      reason: anyDirty
+        ? 'Interrupted initial commit detected with no prior clean generation'
+        : 'No valid compatible metadata generation found',
+    };
+  }
+
+  cleanCandidates.sort((a, b) => b.slot.generation - a.slot.generation);
+  const topGen = cleanCandidates[0].slot.generation;
+
+  for (const cand of cleanCandidates) {
+    const mapBytes = readMapSlot(cand.slot.generation);
+    if (!mapBytes) continue;
+    const actualCrc = crc32(mapBytes);
+    if (actualCrc === cand.slot.mapCrc32) {
+      const other = cand.idx === 0 ? slotB : slotA;
+      const rolledBack =
+        cand.slot.generation < topGen ||
+        (other.valid && other.dirty && other.generation >= cand.slot.generation) ||
+        (!other.valid && other.magic === OPFS_META_MAGIC);
+      return {
+        status: rolledBack ? 'recovered_rollback' : 'clean',
+        selectedSlotIndex: cand.idx,
+        activeGeneration: cand.slot.generation,
+        places: cand.slot.places,
+        mapCrc32: cand.slot.mapCrc32,
+        mapBytes,
+        reason: rolledBack
+          ? `Rolled back interrupted commit to verified clean generation ${cand.slot.generation} (map CRC32=${cand.slot.mapCrc32 >>> 0})`
+          : `Verified clean metadata & map generation ${cand.slot.generation}`,
+      };
+    }
+  }
+
+  return {
+    status: 'corrupted',
+    selectedSlotIndex: -1,
+    activeGeneration: 0,
+    places: 0,
+    mapCrc32: 0,
+    mapBytes: null,
+    reason: `Map CRC32 mismatch for all clean metadata generations (highest clean gen=${topGen})`,
   };
 }

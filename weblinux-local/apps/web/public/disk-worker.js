@@ -1025,7 +1025,8 @@ const save = (forceFlush = false, propagateErrors = false) => {
         meta.flush();
       }
 
-      const done = map.write(place, { at: HEADING });
+      const mapSlotOffset = meta ? HEADING + (nextGen % 2) * place.byteLength : HEADING;
+      const done = map.write(place, { at: mapSlotOffset });
       if (file_error(done)) {
         throw count_error(done);
       }
@@ -1248,10 +1249,14 @@ const open_files = async (name, heading, reset) => {
 
   // What is there from before counts if it is of this image and whole.
   const found = new Uint8Array(HEADING);
-  if (!reset && map.getSize() == HEADING + place.byteLength && map.read(found, { at: 0 }) == HEADING
-      && found.every((byte, i) => byte == heading[i]) && map.read(place, { at: HEADING }) == place.byteLength) {
-    // Check dual-slot durability metadata for interrupted commits
-    if (meta && meta.getSize() >= META_TOTAL_SIZE) {
+  const mapSize = map.getSize();
+  const isLegacySingleMap = mapSize == HEADING + place.byteLength;
+  const isDualSlotMap = mapSize == HEADING + 2 * place.byteLength;
+  let recoveredOk = false;
+
+  if (!reset && (isLegacySingleMap || isDualSlotMap) && map.read(found, { at: 0 }) == HEADING
+      && found.every((byte, i) => byte == heading[i])) {
+    if (isDualSlotMap && meta && meta.getSize() >= META_TOTAL_SIZE) {
       const metaBytes = new Uint8Array(META_TOTAL_SIZE);
       meta.read(metaBytes, { at: 0 });
       const slotA = decode_meta_slot(metaBytes.subarray(0, META_SLOT_SIZE));
@@ -1261,35 +1266,79 @@ const open_files = async (name, heading, reset) => {
       if (compat(slotA) && !slotA.dirty) clean.push(slotA);
       if (compat(slotB) && !slotB.dirty) clean.push(slotB);
       clean.sort((a, b) => b.generation - a.generation);
-      if (clean.length > 0) {
-        meta_gen = clean[0].generation;
-        const mapCrc = crc32(new Uint8Array(place.buffer, place.byteOffset, place.byteLength));
-        if (mapCrc !== clean[0].mapCrc32) {
-          log("recovery notice: map CRC mismatch against committed generation " + meta_gen + "; validating stored places");
+
+      for (const cand of clean) {
+        const slotOff = HEADING + (cand.generation % 2) * place.byteLength;
+        const candBuf = new Uint32Array(place.length);
+        if (map.read(candBuf, { at: slotOff }) === candBuf.byteLength) {
+          const candCrc = crc32(new Uint8Array(candBuf.buffer, candBuf.byteOffset, candBuf.byteLength));
+          if (candCrc === cand.mapCrc32) {
+            place.set(candBuf);
+            meta_gen = cand.generation;
+            recoveredOk = true;
+            if (clean[0].generation !== cand.generation) {
+              log("recovery: rolled back interrupted commit to verified generation " + meta_gen);
+            }
+            break;
+          }
+        }
+      }
+      if (!recoveredOk) {
+        log("recovery error: map CRC32 mismatch across all clean metadata generations; rejecting corrupted disk");
+      }
+    } else if (isLegacySingleMap && map.read(place, { at: HEADING }) == place.byteLength) {
+      recoveredOk = true;
+      if (meta && meta.getSize() >= META_TOTAL_SIZE) {
+        const metaBytes = new Uint8Array(META_TOTAL_SIZE);
+        meta.read(metaBytes, { at: 0 });
+        const slotA = decode_meta_slot(metaBytes.subarray(0, META_SLOT_SIZE));
+        const slotB = decode_meta_slot(metaBytes.subarray(META_SLOT_SIZE, META_TOTAL_SIZE));
+        const compat = (s) => s.valid && s.pieceCount === place.length && s.pieceSize === piece_size;
+        const clean = [];
+        if (compat(slotA) && !slotA.dirty) clean.push(slotA);
+        if (compat(slotB) && !slotB.dirty) clean.push(slotB);
+        clean.sort((a, b) => b.generation - a.generation);
+        if (clean.length > 0) {
+          const mapCrc = crc32(new Uint8Array(place.buffer, place.byteOffset, place.byteLength));
+          if (mapCrc !== clean[0].mapCrc32) {
+            log("recovery error: legacy single-slot map CRC mismatch against generation " + clean[0].generation + "; rejecting corrupted disk");
+            recoveredOk = false;
+          } else {
+            meta_gen = clean[0].generation;
+          }
         }
       }
     }
+  }
 
+  if (recoveredOk) {
     const stored = Math.floor(data.getSize() / piece_size);
     let kept = 0;
     for (let piece = 0; piece < place.length; piece++) {
       if (place[piece] > stored) {
-        place[piece] = 0;  // (cannot happen while `map` is written after `data`; if it does, fetch again)
+        place[piece] = 0;
       } else if (place[piece]) {
         places = Math.max(places, place[piece]);
         kept++;
       }
     }
-    data.truncate(places * piece_size);  // pieces that arrived but never made it into `map`
+    data.truncate(places * piece_size);
 
-    // Non-destructive upgrade of legacy v1 disk without meta file
-    if (meta && meta.getSize() < META_TOTAL_SIZE) {
-      meta_gen = 1;
+    // Non-destructive upgrade of legacy v1/single-slot disk to dual-slot crash-safe map & meta
+    if (isLegacySingleMap || (meta && meta.getSize() < META_TOTAL_SIZE)) {
+      meta_gen = Math.max(2, meta_gen);
       const mapCrc = crc32(new Uint8Array(place.buffer, place.byteOffset, place.byteLength));
-      const slot0 = encode_meta_slot(meta_gen, false, places, mapCrc, place.length, piece_size);
-      meta.truncate(META_TOTAL_SIZE);
-      meta.write(slot0, { at: 0 });
-      meta.flush();
+      if (isLegacySingleMap) {
+        map.truncate(HEADING + 2 * place.byteLength);
+        map.write(place, { at: HEADING + (meta_gen % 2) * place.byteLength });
+        map.flush();
+      }
+      if (meta) {
+        const slot = encode_meta_slot(meta_gen, false, places, mapCrc, place.length, piece_size);
+        meta.truncate(META_TOTAL_SIZE);
+        meta.write(slot, { at: (meta_gen % 2) * META_SLOT_SIZE });
+        meta.flush();
+      }
     }
 
     log("kept from before: " + Math.round(kept * piece_size / 1048576) + " MiB of "
@@ -1299,11 +1348,12 @@ const open_files = async (name, heading, reset) => {
     const had = map.getSize() > 0;
     place.fill(0);
     places = 0;
-    meta_gen = 1;
+    meta_gen = 2;
     data.truncate(0);
-    map.truncate(0);
+    map.truncate(HEADING + 2 * place.byteLength);
     map.write(heading, { at: 0 });
     map.write(place, { at: HEADING });
+    map.write(place, { at: HEADING + place.byteLength });
     map.flush();
     if (meta) {
       const mapCrc = crc32(new Uint8Array(place.buffer, place.byteOffset, place.byteLength));
@@ -1312,7 +1362,7 @@ const open_files = async (name, heading, reset) => {
       meta.write(slot0, { at: 0 });
       meta.flush();
     }
-    log(reset ? "started afresh, as asked" : had ? "the image on the server is another one: started afresh"
+    log(reset ? "started afresh, as asked" : had ? "the image on the server is another one or corrupted: started afresh"
         : "new: parts are fetched as they are needed, and kept");
     return false;
   }
