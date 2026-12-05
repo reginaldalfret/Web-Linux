@@ -11,6 +11,8 @@ import { Desktop } from './pages/Desktop';
 import { StorageManagement } from './pages/StorageManagement';
 import { BackupRestore } from './pages/BackupRestore';
 import { Documentation } from './pages/Documentation';
+import { usePwaManager } from './runtime/usePwaManager';
+import { PwaStatusBar } from './components/PwaStatusBar';
 
 import {
   DistributionId,
@@ -36,6 +38,12 @@ export const App: React.FC = () => {
   const [logs, setLogs] = useState<string[]>([]);
 
   const adapter = WasmLinuxAdapter.getInstance();
+  const isGuestSessionActive =
+    runtimeStatus.state === 'booting' ||
+    runtimeStatus.state === 'running' ||
+    runtimeStatus.state === 'downloading' ||
+    runtimeStatus.state === 'shutting_down';
+  const { pwaState, promptInstall, requestPersistence, applyUpdate } = usePwaManager(isGuestSessionActive);
 
   // Load distribution manifests
   useEffect(() => {
@@ -255,6 +263,15 @@ export const App: React.FC = () => {
 
   return (
     <div className={`flex flex-col bg-[#090a0f] text-slate-100 ${isViewportLocked ? 'h-screen w-screen overflow-hidden' : 'min-h-screen'}`}>
+      {currentPage !== 'desktop' && currentPage !== 'boot' && (
+        <PwaStatusBar
+          pwa={pwaState}
+          isGuestActive={isGuestSessionActive}
+          onInstall={() => { void promptInstall(); }}
+          onRequestPersist={() => { void requestPersistence(); }}
+          onApplyUpdate={() => { void applyUpdate(); }}
+        />
+      )}
       {/* Navbar: hidden on landing, features, docs, about, and active full desktop session */}
       {currentPage !== 'desktop' && currentPage !== 'landing' && currentPage !== 'compatibility' && currentPage !== 'docs' && currentPage !== 'storage' && (
         <Navbar

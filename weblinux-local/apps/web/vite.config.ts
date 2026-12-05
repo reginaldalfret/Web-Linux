@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 
 const DISK_CACHE_DIR = path.resolve(__dirname, '.disk-cache');
 if (!fs.existsSync(DISK_CACHE_DIR)) {
@@ -256,8 +257,86 @@ export default defineConfig({
           next();
         });
       }
+    },
+    {
+      name: 'generate-pwa-precache-manifest',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const url = req.url ? req.url.split('?')[0] : '';
+          if (url === '/precache-manifest.json') {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-store');
+            res.end(
+              JSON.stringify(
+                {
+                  version: 'v31-dev',
+                  shellAssets: [
+                    './',
+                    './index.html',
+                    './manifest.webmanifest',
+                    './icons/icon-192.png',
+                    './icons/icon-512.png',
+                    './icons/icon-512-maskable.png',
+                  ],
+                },
+                null,
+                2
+              )
+            );
+            return;
+          }
+          if (url === '/manifest.webmanifest') {
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+          }
+          next();
+        });
+      },
+      writeBundle(outputOptions) {
+        const outDir = outputOptions.dir || path.resolve(__dirname, 'dist');
+        const publicDir = path.resolve(__dirname, 'public');
+        const copyDirFiltered = (src: string, dst: string) => {
+          fs.mkdirSync(dst, { recursive: true });
+          for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+            if (src === publicDir && entry.name === 'disk') continue;
+            const s = path.join(src, entry.name);
+            const d = path.join(dst, entry.name);
+            if (entry.isDirectory()) copyDirFiltered(s, d);
+            else fs.copyFileSync(s, d);
+          }
+        };
+        if (fs.existsSync(publicDir)) {
+          copyDirFiltered(publicDir, outDir);
+        }
+        const assetsDir = path.join(outDir, 'assets');
+        const bundleAssets: string[] = [];
+        if (fs.existsSync(assetsDir)) {
+          for (const file of fs.readdirSync(assetsDir).sort()) {
+            if (file.endsWith('.js') || file.endsWith('.css')) {
+              bundleAssets.push(`./assets/${file}`);
+            }
+          }
+        }
+        const hash = crypto.createHash('sha256').update(bundleAssets.join('|')).digest('hex').slice(0, 8);
+        const manifest = {
+          version: `v31-${hash}`,
+          generatedAt: new Date().toISOString(),
+          shellAssets: [
+            './',
+            './index.html',
+            './manifest.webmanifest',
+            './icons/icon-192.png',
+            './icons/icon-512.png',
+            './icons/icon-512-maskable.png',
+            ...bundleAssets,
+          ],
+        };
+        fs.writeFileSync(path.join(outDir, 'precache-manifest.json'), JSON.stringify(manifest, null, 2));
+      },
     }
   ],
+  build: {
+    copyPublicDir: false,
+  },
   server: {
     port: 3000,
     host: '0.0.0.0',
