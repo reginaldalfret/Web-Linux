@@ -21,6 +21,7 @@ import {
 import { OpfsManager } from '../filesystem/OpfsManager';
 import { DEBIAN_DESKTOP_PROFILES } from '../profiles/desktopProfiles';
 import { validateRelayConfig } from '../network/relayConfig';
+import { probeRuntimeCapabilities, RuntimeCapabilityReport } from '../capabilities/browserCapabilities';
 
 export class WasmLinuxAdapter implements IRuntimeAdapter {
   private static instance: WasmLinuxAdapter;
@@ -97,7 +98,14 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
       throw new Error('WebGL 2.0 is unavailable. A WebGL 2.0 compatible hardware accelerator is required to render Linux desktop surfaces.');
     }
 
+    const capReport = await probeRuntimeCapabilities();
+    this.log(`[Capabilities] wasm=${capReport.webAssembly.status} wasm64=${capReport.wasm64Memory64.status} SAB=${capReport.sharedArrayBuffer.status} COI=${capReport.crossOriginIsolated.status} WebGL2=${capReport.webGL2.status} WebGPU=${capReport.webGPU.status} OPFS=${capReport.opfs.status} cores=${capReport.hardwareConcurrency.status} quota=${capReport.storageQuota.status}`);
+
     this.updateStatus({ state: 'ready' });
+  }
+
+  public async probeCapabilities(): Promise<RuntimeCapabilityReport> {
+    return probeRuntimeCapabilities();
   }
 
   public getDiagnostics(): RuntimeDiagnostics {
