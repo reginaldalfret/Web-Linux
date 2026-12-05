@@ -40,6 +40,14 @@ const RUNTIME_ASSETS = [
   './runtime/initramfs-wasm64_nommu.cpio.gz',
 ];
 
+const DEFAULT_MANIFEST_ASSETS = [
+  './manifests/debian.json',
+  './manifests/ubuntu.json',
+  './manifests/arch.json',
+  './manifests/fedora.json',
+  './manifests/kali-lab.json',
+];
+
 function isCacheableResponse(res) {
   return Boolean(res && res.ok && res.status === 200 && res.type === 'basic');
 }
@@ -82,8 +90,10 @@ self.addEventListener('install', (event) => {
       const shellAssets = await loadPrecacheManifest();
       const shellCache = await caches.open(SHELL_CACHE_PREFIX + CACHE_VERSION);
       const runtimeCache = await caches.open(RUNTIME_CACHE_PREFIX + CACHE_VERSION);
+      const manifestCache = await caches.open(MANIFEST_CACHE_PREFIX + CACHE_VERSION);
       await cacheIndividually(shellCache, shellAssets);
       await cacheIndividually(runtimeCache, RUNTIME_ASSETS);
+      await cacheIndividually(manifestCache, DEFAULT_MANIFEST_ASSETS);
     })()
   );
 });
