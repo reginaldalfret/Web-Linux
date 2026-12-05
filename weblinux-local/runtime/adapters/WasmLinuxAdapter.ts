@@ -20,6 +20,7 @@ import {
 } from '../types';
 import { OpfsManager } from '../filesystem/OpfsManager';
 import { DEBIAN_DESKTOP_PROFILES } from '../profiles/desktopProfiles';
+import { validateRelayConfig } from '../network/relayConfig';
 
 export class WasmLinuxAdapter implements IRuntimeAdapter {
   private static instance: WasmLinuxAdapter;
@@ -320,7 +321,17 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         bootCmdline += ` autostart=0`;
       }
 
-      if (options.enableNetworking) {
+      const relayValidation = validateRelayConfig({
+        enableNetworking: options.enableNetworking,
+        networkRelayUri: options.networkRelayUri,
+        allowLocalLoopback: options.allowLocalLoopback,
+      });
+      const validatedRelayUri = relayValidation.allowed ? relayValidation.uri : null;
+      if (options.enableNetworking && !relayValidation.allowed) {
+        this.log(`[Network] Relay disabled (${relayValidation.reason}); booting offline.`);
+      }
+
+      if (validatedRelayUri) {
         bootCmdline += ` ip=10.0.5.2 dns=10.0.5.1`;
       }
 
@@ -504,13 +515,18 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
           initrdBuffer,
           logFn,
           consoleWrite,
-          options.enableNetworking ? (options.networkRelayUri || 'ws://127.0.0.1:8081') : null,
+          validatedRelayUri,
           options.screenCanvas,
           diskConfig,
           jitCache
         );
 
         (window as any).linuxOs = this.activeOs;
+        if (this.activeOs) {
+          this.activeOs.on_net_state = (connected: boolean) => {
+            this.updateStatus({ networkConnected: Boolean(connected) });
+          };
+        }
         // Release ~22.4 MB of cached kernel/initrd buffers once instantiated.
         this.cachedKernelBuffer = null;
         this.cachedInitrdBuffer = null;
@@ -638,7 +654,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
       // Keep state as 'booting' until Wayland window table is registered
       this.updateStatus({
         state: this.status.waylandActive || this.status.state === 'running' ? 'running' : 'booting',
-        networkConnected: options.enableNetworking,
+        networkConnected: Boolean(this.activeOs?.net_connected?.()),
       });
 
       // For KDE Plasma 5/6: monitor compositor readiness timeout & trigger idempotent v2 branding migration

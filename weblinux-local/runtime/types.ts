@@ -107,6 +107,7 @@ export interface BootOptions {
   enableAudio: boolean;
   enableNetworking: boolean;
   networkRelayUri?: string;
+  allowLocalLoopback?: boolean;
   enableGpu: boolean;
   gpuExecutor: 'vrend' | 'webgpu' | 'auto' | 'off';
   graphicsMode?: GraphicsMode;

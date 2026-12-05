@@ -174,12 +174,23 @@ export const App: React.FC = () => {
       const screenCanvas = (document.getElementById('screen') as HTMLCanvasElement) || document.createElement('canvas');
       const displayContainer = document.getElementById('display') || document.createElement('div');
 
+      const urlParams = new URLSearchParams(window.location.search);
+      const explicitRelay =
+        urlParams.get('netRelay') ||
+        (localStorage.getItem('weblinux.enableNetworking') === '1'
+          ? localStorage.getItem('weblinux.netRelayUri') || undefined
+          : undefined);
+      const allowLocalLoopback =
+        urlParams.get('allowLocalRelay') === '1' ||
+        localStorage.getItem('weblinux.allowLocalLoopback') === '1';
+
       await adapter.boot({
         manifest: activeManifest,
         desktop: targetDesktop,
         enableAudio: true,
-        enableNetworking: true,
-        networkRelayUri: 'ws://127.0.0.1:8081',
+        enableNetworking: Boolean(explicitRelay),
+        networkRelayUri: explicitRelay,
+        allowLocalLoopback,
         enableGpu: true,
         gpuExecutor: 'vrend',
         autostartDesktop: targetDesktop !== 'cli',

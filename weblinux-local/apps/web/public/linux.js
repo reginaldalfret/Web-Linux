@@ -219,12 +219,21 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
   };
   net.bytes = new Uint8Array(new SharedArrayBuffer(net.slots * net.slot_size));
   let net_socket = null;
+  let net_connected = false;
+  let net_terminated = false;
+  let net_reconnect_timer = null;
+  let net_state_handler = null;
+  const set_net_connected = (connected) => {
+    const next = Boolean(connected);
+    if (net_connected !== next) {
+      net_connected = next;
+      if (typeof net_state_handler === "function") {
+        try { net_state_handler(next); } catch {}
+      }
+    }
+  };
   if (net_url) {
-    net_socket = new WebSocket(net_url);
-    net_socket.binaryType = "arraybuffer";
-    net_socket.onopen = () => log("[Main]: rvRelay connected: " + net_url);
-    net_socket.onerror = () => log("[Main]: no rvRelay at " + net_url);
-    net_socket.onmessage = (event) => {
+    const onNetMessage = (event) => {
       const frame = new Uint8Array(event.data);
       const written = Atomics.load(net.index, 0);
       if (frame.length > net.slot_size - 2 || ((written - Atomics.load(net.index, 1)) | 0) >= net.slots) {
@@ -237,34 +246,63 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       Atomics.store(net.index, 0, (written + 1) | 0);
       raise_irq(IRQ_NET);
     };
-    // A connection that ends (the relay restarted, the computer slept, the wifi went away for a while) is made
-    // again, with the same address (it is in the URL), every few seconds for as long as it takes: the kernel never
-    // notices, and connections in the guest carry on or time out as they would on a network that went away.
     const net_reconnect = (delay) => {
-      setTimeout(() => {
+      if (net_terminated) return;
+      if (net_reconnect_timer !== null) {
+        clearTimeout(net_reconnect_timer);
+      }
+      net_reconnect_timer = setTimeout(() => {
+        net_reconnect_timer = null;
+        if (net_terminated) return;
         const socket = new WebSocket(net_url);
         socket.binaryType = "arraybuffer";
-        socket.onmessage = net_socket.onmessage;
+        socket.onmessage = onNetMessage;
         socket.onopen = () => {
+          if (net_terminated) {
+            try { socket.close(); } catch {}
+            return;
+          }
           log("[Main]: rvRelay connected again: " + net_url);
           net_socket = socket;
+          set_net_connected(true);
+        };
+        socket.onerror = () => {
+          if (net_socket === socket) set_net_connected(false);
         };
         socket.onclose = () => {
-          if (net_socket !== socket) {
+          if (net_socket === socket) {
+            set_net_connected(false);
+            if (!net_terminated) {
+              log("[Main]: rvRelay lost; connecting again");
+              net_reconnect(2000);
+            }
+          } else if (!net_terminated) {
             net_reconnect(Math.min(delay * 2, 30000));
           }
         };
-        socket.addEventListener("close", () => {
-          if (net_socket === socket) {
-            log("[Main]: rvRelay lost; connecting again");
-            net_reconnect(2000);
-          }
-        });
       }, delay);
     };
+    net_socket = new WebSocket(net_url);
+    net_socket.binaryType = "arraybuffer";
+    net_socket.onopen = () => {
+      if (net_terminated) {
+        try { net_socket.close(); } catch {}
+        return;
+      }
+      log("[Main]: rvRelay connected: " + net_url);
+      set_net_connected(true);
+    };
+    net_socket.onerror = () => {
+      set_net_connected(false);
+      log("[Main]: no rvRelay at " + net_url);
+    };
+    net_socket.onmessage = onNetMessage;
     net_socket.onclose = () => {
-      log("[Main]: rvRelay lost; connecting again");
-      net_reconnect(2000);
+      set_net_connected(false);
+      if (!net_terminated) {
+        log("[Main]: rvRelay lost; connecting again");
+        net_reconnect(2000);
+      }
     };
   }
 
@@ -1004,6 +1042,11 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
     /// each disk shares with its worker.
     memory: memory,
     disks: disks,
+    net_connected: () => net_connected,
+    set on_net_state(fn) {
+      net_state_handler = typeof fn === "function" ? fn : null;
+      if (net_state_handler) net_state_handler(net_connected);
+    },
     get switches() { return switches_all(); },
     // Translated code as the account has it (16), in KiB: the budget, the sum, and the Workers that have some.
     get jit_code() {
@@ -1066,6 +1109,9 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       if (fbDrawTimer !== null) { try { clearTimeout(fbDrawTimer); } catch {} fbDrawTimer = null; }
       if (fbObserver) { try { fbObserver.disconnect(); } catch {} fbObserver = null; }
       if (netStatusTimer !== null) { try { clearInterval(netStatusTimer); } catch {} netStatusTimer = null; }
+      net_terminated = true;
+      if (net_reconnect_timer !== null) { try { clearTimeout(net_reconnect_timer); } catch {} net_reconnect_timer = null; }
+      set_net_connected(false);
       if (net_socket) { try { net_socket.close(); } catch {} net_socket = null; }
 
       // 1. Stop CPU and task workers first so no new block writes are issued
