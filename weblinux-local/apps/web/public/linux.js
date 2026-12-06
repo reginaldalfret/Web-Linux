@@ -622,10 +622,16 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       }
     },
 
-    dl_load: (message) => {
+    dl_load: (message, senderWorker) => {
       // (26) A Worker loaded a library: how it got the module ("compile": it compiled one, and this is it).
-      if (message.module && !dl_modules.has(message.key)) {
+      const isNew = Boolean(message.module && !dl_modules.has(message.key));
+      if (isNew) {
         dl_modules.set(message.key, message.module);
+        for (const t of Object.values(tasks)) {
+          if (t && t.worker && t.worker !== senderWorker && !t.kill) {
+            try { t.worker.postMessage({ method: "dl_load_push", key: message.key, module: message.module }); } catch {}
+          }
+        }
       }
       dl_log.push({ key: message.key, how: message.how, size: message.size, us: message.us, runner: message.runner });
       if (dl_log.length > 20000) {
@@ -633,7 +639,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       }
     },
 
-    jit_module: (message) => {
+    jit_module: (message, senderWorker) => {
       // (29) A Worker installed a batch: how it got the module ("compile": it compiled one, and this is it).
       const kib = Math.ceil(message.size * 3.5 / 1024);
       if (message.program) {
@@ -658,6 +664,13 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
         jit_modules.set(message.key, message.module);
         jit_kib.set(message.key, kib);
         jit_kept_kib += kib;
+        if (!message.program) {
+          for (const t of Object.values(tasks)) {
+            if (t && t.worker && t.worker !== senderWorker && !t.kill) {
+              try { t.worker.postMessage({ method: "jit_module_push", key: message.key, module: message.module }); } catch {}
+            }
+          }
+        }
         while (jit_kept_kib > jit_keep_kib && jit_modules.size > 1) {
           const oldest = jit_modules.keys().next().value;
           jit_modules.delete(oldest);

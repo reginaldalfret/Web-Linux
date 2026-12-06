@@ -291,12 +291,34 @@
       const end = Math.min(next.length, at + BLOCK);
       let same = !!before && before.length >= end;
       if (same) {
-        // (Words first, they are what the index is made of; the length is a multiple of 8 but for the tail.)
-        const a = new Uint8Array(before.buffer, before.byteOffset + at, end - at), b = new Uint8Array(next.buffer, next.byteOffset + at, end - at);
-        for (let i = 0; i < a.length; i++) {
-          if (a[i] != b[i]) {
-            same = false;
-            break;
+        // Word-wise 32-bit comparison for aligned index/record blocks (~4x fewer iterations than byte-wise).
+        const len = end - at;
+        const wordCount = len >> 2;
+        if (((before.byteOffset + at) & 3) === 0 && ((next.byteOffset + at) & 3) === 0) {
+          const wa = new Uint32Array(before.buffer, before.byteOffset + at, wordCount);
+          const wb = new Uint32Array(next.buffer, next.byteOffset + at, wordCount);
+          for (let i = 0; i < wordCount; i++) {
+            if (wa[i] !== wb[i]) {
+              same = false;
+              break;
+            }
+          }
+          if (same) {
+            const tail = wordCount << 2;
+            for (let i = tail; i < len; i++) {
+              if (before[at + i] !== next[at + i]) {
+                same = false;
+                break;
+              }
+            }
+          }
+        } else {
+          const a = new Uint8Array(before.buffer, before.byteOffset + at, len), b = new Uint8Array(next.buffer, next.byteOffset + at, len);
+          for (let i = 0; i < a.length; i++) {
+            if (a[i] != b[i]) {
+              same = false;
+              break;
+            }
           }
         }
       }
