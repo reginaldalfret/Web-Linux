@@ -22,9 +22,14 @@ import { OpfsManager } from '../filesystem/OpfsManager';
 import { DEBIAN_DESKTOP_PROFILES } from '../profiles/desktopProfiles';
 import { validateRelayConfig } from '../network/relayConfig';
 import { probeRuntimeCapabilities, RuntimeCapabilityReport } from '../capabilities/browserCapabilities';
+import { sharedExecutionProfiler, ExecutionProfileSnapshot } from '../performance/ExecutionProfiler';
+import { ExecutionRouter } from '../execution/ExecutionRouter';
+import { QuickWorkspace } from '../execution/QuickWorkspace';
 
 export class WasmLinuxAdapter implements IRuntimeAdapter {
   private static instance: WasmLinuxAdapter;
+  private readonly executionRouter = new ExecutionRouter();
+  private readonly quickWorkspace = new QuickWorkspace(this.executionRouter);
   private status: RuntimeStatus = {
     state: 'uninitialized',
     uptimeSeconds: 0,
@@ -350,13 +355,20 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
       this.log(`[Kernel Commandline] ${bootCmdline}`);
 
       // 3. Compile kernel WebAssembly module from cryptographically verified buffer
+      const tBootBegin = performance.now();
       if (!this.cachedKernelBuffer || !this.cachedInitrdBuffer) {
         this.log(`[Wasm Engine] Preflight: downloading and verifying asset binaries...`);
+        const tDl = performance.now();
         await this.downloadAssets(options.manifest);
+        sharedExecutionProfiler.markStartup('kernelDownloadMs', performance.now() - tDl);
       }
 
       this.log(`[Wasm Engine] Compiling verified kernel module (wasm64_nommu)...`);
-      const vmlinuxModulePromise = WebAssembly.compile(this.cachedKernelBuffer!);
+      const tCompile = performance.now();
+      const vmlinuxModulePromise = WebAssembly.compile(this.cachedKernelBuffer!).then((mod) => {
+        sharedExecutionProfiler.markStartup('kernelCompileMs', performance.now() - tCompile);
+        return mod;
+      });
       const runtimeScriptsPromise = this.ensureRuntimeScripts();
       const rvShaPromise = fetch('/rv.sha256')
         .then(r => (r.ok ? r.text().then(t => t.trim()) : ''))
@@ -494,12 +506,17 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
             if (jc && typeof jc.open === 'function') {
               const rvSha = await rvShaPromise;
               if (/^[0-9a-f]{64}$/.test(rvSha)) {
+                const tJc = performance.now();
                 const cacheBuffer = await jc.open({
                   megabytes: 128,
                   program: rvSha,
                   base: rootUrl || options.manifest.imageSource.baseUri || null,
                   log: (m: string) => this.log(m),
                 });
+                sharedExecutionProfiler.markStartup('jitCacheOpenMs', performance.now() - tJc);
+                if (jc.stats) {
+                  (window as any).weblinuxJitCacheStats = jc.stats;
+                }
                 if (cacheBuffer) {
                   return { buffer: cacheBuffer, program: rvSha };
                 }
@@ -530,6 +547,9 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
         );
 
         (window as any).linuxOs = this.activeOs;
+        sharedExecutionProfiler.configure({ guestMemoryMB: memoryMB, workerCount: pool + 3 });
+        sharedExecutionProfiler.markStartup('bootCallMs', performance.now() - tBootBegin);
+        sharedExecutionProfiler.startSampling();
         if (this.activeOs) {
           this.activeOs.on_net_state = (connected: boolean) => {
             this.updateStatus({ networkConnected: Boolean(connected) });
@@ -887,7 +907,8 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
 
   public async provisionDesktopLaunchers(targetDesktop?: string): Promise<void> {
     this.log(`[Desktop Launcher] Provisioning session entrypoint scripts into guest...`);
-    const gnomeSessionScript = 
+    const isKdeOnly = Boolean(targetDesktop && targetDesktop.includes('kde'));
+    const gnomeSessionScript = isKdeOnly ? '' : 
 `if [ -d /debian ]; then
 cat <<'EOF' > /debian/usr/local/bin/weblinux-gnome-session
 #!/bin/sh
@@ -910,7 +931,7 @@ EOF
 chmod +x /debian/usr/local/bin/weblinux-gnome-session
 fi`;
 
-    const xfceSessionScript = 
+    const xfceSessionScript = isKdeOnly ? '' : 
 `if [ -d /debian ]; then
 cat <<'EOF' > /debian/usr/local/bin/weblinux-xfce-session
 #!/bin/sh
@@ -1389,6 +1410,18 @@ done`;
     };
   }
 
+  public getExecutionRouter(): ExecutionRouter {
+    return this.executionRouter;
+  }
+
+  public getQuickWorkspace(): QuickWorkspace {
+    return this.quickWorkspace;
+  }
+
+  public getExecutionProfile(): ExecutionProfileSnapshot {
+    return sharedExecutionProfiler.snapshot();
+  }
+
   public onStateChange(listener: (status: RuntimeStatus) => void): () => void {
     this.stateListeners.add(listener);
     listener(this.getStatus());
@@ -1410,6 +1443,12 @@ done`;
     }
     if (!changed) return;
     this.status = { ...this.status, ...partial };
+    if (partial.shellReady && sharedExecutionProfiler.startup.shellReadyMs === null) {
+      sharedExecutionProfiler.markStartup('shellReadyMs', performance.now());
+    }
+    if (partial.waylandActive && sharedExecutionProfiler.startup.waylandActiveMs === null) {
+      sharedExecutionProfiler.markStartup('waylandActiveMs', performance.now());
+    }
     for (const listener of this.stateListeners) {
       listener(this.getStatus());
     }
