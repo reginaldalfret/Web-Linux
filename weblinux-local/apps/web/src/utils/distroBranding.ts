@@ -66,6 +66,14 @@ const DISTRO_BRANDING: Record<string, DistroBranding> = {
       'border-cyan-400/45 hover:border-cyan-300/85 shadow-[0_0_26px_rgba(34,211,238,0.22)] hover:shadow-[0_0_36px_rgba(34,211,238,0.38)]',
     glowClass: 'from-cyan-500/25 via-blue-500/10 to-transparent',
   },
+  'wasm32-linux': {
+    logo: '/logo.png',
+    name: 'Linux 6.12 (wasm32)',
+    tagline: 'Experimental • Native Wasm • BusyBox',
+    cardClass:
+      'border-amber-400/45 hover:border-amber-300/85 shadow-[0_0_26px_rgba(251,191,36,0.22)] hover:shadow-[0_0_36px_rgba(251,191,36,0.38)]',
+    glowClass: 'from-amber-500/25 via-cyan-500/10 to-transparent',
+  },
 };
 
 /** Returns the logo path, concise display name, tagline, and accent classes for a distribution manifest ID. */

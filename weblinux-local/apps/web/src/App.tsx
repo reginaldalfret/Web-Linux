@@ -11,6 +11,7 @@ import { Desktop } from './pages/Desktop';
 import { StorageManagement } from './pages/StorageManagement';
 import { BackupRestore } from './pages/BackupRestore';
 import { Documentation } from './pages/Documentation';
+import { Wasm32ConsoleView } from './pages/Wasm32ConsoleView';
 import { usePwaManager } from './runtime/usePwaManager';
 import { PwaStatusBar } from './components/PwaStatusBar';
 
@@ -47,7 +48,7 @@ export const App: React.FC = () => {
 
   // Load distribution manifests
   useEffect(() => {
-    const distroIds: DistributionId[] = ['debian-firefox', 'ubuntu-kde-epiphany', 'arch-kde', 'opensuse-tumbleweed-kde', 'fedora-kde', 'alpine-kde'];
+    const distroIds: DistributionId[] = ['debian-firefox', 'ubuntu-kde-epiphany', 'arch-kde', 'opensuse-tumbleweed-kde', 'fedora-kde', 'alpine-kde', 'wasm32-linux'];
     Promise.allSettled(distroIds.map(id => adapter.loadManifest(id)))
       .then(results => {
         const loaded: DistributionManifest[] = [];
@@ -126,6 +127,7 @@ export const App: React.FC = () => {
   }, []);
 
   const resolveKdeDesktop = (id: DistributionId): DesktopEnvironmentId => {
+    if (id === 'wasm32-linux') return 'cli';
     if (id === 'ubuntu' || id === 'ubuntu-kde-epiphany') return 'ubuntu-kde';
     if (id === 'arch-kde') return 'arch-kde';
     if (id === 'opensuse-tumbleweed-kde') return 'opensuse-tumbleweed-kde';
@@ -138,6 +140,13 @@ export const App: React.FC = () => {
     try {
       const distroToBoot = overrideDistroId ?? selectedDistro;
       const targetDesktop = overrideDistroId ? resolveKdeDesktop(overrideDistroId) : selectedDesktop;
+
+      if (distroToBoot === 'wasm32-linux') {
+        setSelectedDistro('wasm32-linux');
+        setSelectedDesktop('cli');
+        setCurrentPage('wasm32');
+        return;
+      }
 
       setCurrentPage('boot');
       setLogs([]);
@@ -259,11 +268,12 @@ export const App: React.FC = () => {
     currentPage === 'docs' ||
     currentPage === 'storage' ||
     currentPage === 'boot' ||
-    currentPage === 'desktop';
+    currentPage === 'desktop' ||
+    currentPage === 'wasm32';
 
   return (
     <div className={`flex flex-col bg-[#090a0f] text-slate-100 ${isViewportLocked ? 'h-screen w-screen overflow-hidden' : 'min-h-screen'}`}>
-      {currentPage !== 'desktop' && currentPage !== 'boot' && (
+      {currentPage !== 'desktop' && currentPage !== 'boot' && currentPage !== 'wasm32' && (
         <PwaStatusBar
           pwa={pwaState}
           isGuestActive={isGuestSessionActive}
@@ -273,7 +283,7 @@ export const App: React.FC = () => {
         />
       )}
       {/* Navbar: hidden on landing, features, docs, about, and active full desktop session */}
-      {currentPage !== 'desktop' && currentPage !== 'landing' && currentPage !== 'compatibility' && currentPage !== 'docs' && currentPage !== 'storage' && (
+      {currentPage !== 'desktop' && currentPage !== 'landing' && currentPage !== 'compatibility' && currentPage !== 'docs' && currentPage !== 'storage' && currentPage !== 'wasm32' && (
         <Navbar
           onNavigate={(page) => setCurrentPage(page)}
           overlay={currentPage === 'boot'}
@@ -319,6 +329,13 @@ export const App: React.FC = () => {
             selectedDesktop={selectedDesktop}
             onSelect={(id) => setSelectedDesktop(id)}
             onLaunch={handleLaunch}
+          />
+        )}
+
+        {currentPage === 'wasm32' && (
+          <Wasm32ConsoleView
+            manifest={currentManifest}
+            onExit={() => setCurrentPage('landing')}
           />
         )}
 

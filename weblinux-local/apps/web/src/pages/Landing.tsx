@@ -33,6 +33,7 @@ export const Landing: React.FC<LandingProps> = ({
       'fedora-kde',
       'alpine-kde',
       'ubuntu',
+      'wasm32-linux',
     ].includes(distro.id)
   );
 

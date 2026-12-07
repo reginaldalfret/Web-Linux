@@ -134,8 +134,8 @@ export class ExecutionProfiler {
     this.startup[key] = Math.round(valueMs);
   }
 
-  public recordRouterExecution(target: 'direct-wasm' | 'aot-wasm' | 'riscv-jit', fallbackReason?: string | null): void {
-    if (target === 'direct-wasm') this.router.directWasmRuns++;
+  public recordRouterExecution(target: 'direct-wasm' | 'aot-wasm' | 'riscv-jit' | 'wasm32-hwjs', fallbackReason?: string | null): void {
+    if (target === 'direct-wasm' || target === 'wasm32-hwjs') this.router.directWasmRuns++;
     else if (target === 'aot-wasm') this.router.aotWasmRuns++;
     else this.router.riscvJitRuns++;
     if (fallbackReason) {

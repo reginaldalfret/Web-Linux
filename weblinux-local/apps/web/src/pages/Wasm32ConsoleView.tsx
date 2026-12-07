@@ -1,0 +1,449 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import {
+  Terminal,
+  Play,
+  Square,
+  RotateCcw,
+  Copy,
+  Check,
+  ShieldCheck,
+  Cpu,
+  HardDrive,
+  ArrowLeft,
+  AlertTriangle,
+} from 'lucide-react';
+import { DistributionManifest, Wasm32LifecycleState } from '../../../../runtime/types';
+import { WasmLinuxMachine } from '../../../../runtime/wasmLinux/WasmLinuxMachine';
+import { ExecutionRouter } from '../../../../runtime/execution/ExecutionRouter';
+import { AuroraBackdrop } from '../components/AuroraBackdrop';
+
+interface Wasm32ConsoleViewProps {
+  manifest: DistributionManifest;
+  onExit: () => void;
+}
+
+const STATE_PROGRESS: Record<Wasm32LifecycleState, number> = {
+  idle: 0,
+  preflight: 12,
+  'loading-artifacts': 30,
+  'initializing-runtime': 48,
+  'booting-kernel': 65,
+  'kernel-running': 80,
+  'initializing-userspace': 90,
+  'shell-ready': 100,
+  stopping: 50,
+  stopped: 0,
+  error: 0,
+};
+
+export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, onExit }) => {
+  const [lifecycleState, setLifecycleState] = useState<Wasm32LifecycleState>('idle');
+  const [logs, setLogs] = useState<string[]>([]);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [iframeKey, setIframeKey] = useState<number>(0);
+  const [iframeActive, setIframeActive] = useState<boolean>(false);
+  const [persistedFiles, setPersistedFiles] = useState<number>(0);
+  const [opfsStatus, setOpfsStatus] = useState<string>('Checking OPFS...');
+  const [bootMetrics, setBootMetrics] = useState<{
+    artifactMs?: number;
+    kernelRunningMs?: number;
+    shellReadyMs?: number;
+  }>({});
+
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const bootStartRef = useRef<number>(0);
+  const activeRunIdRef = useRef<number>(0);
+  const logEndRef = useRef<HTMLDivElement | null>(null);
+  const pendingBuffersRef = useRef<{
+    vmlinuxBuffer: ArrayBuffer;
+    busyboxBuffer: ArrayBuffer;
+    runId: number;
+  } | null>(null);
+
+  const appendLog = useCallback((line: string) => {
+    setLogs((prev) => [...prev.slice(-299), line]);
+  }, []);
+
+  useEffect(() => {
+    logEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
+  }, [logs]);
+
+  const stopGuest = useCallback(async () => {
+    activeRunIdRef.current += 1;
+    pendingBuffersRef.current = null;
+
+    if (iframeActive && iframeRef.current?.contentWindow) {
+      setLifecycleState('stopping');
+      appendLog('[WebLinux] Flushing OPFS state and tearing down HardwareJS runtime...');
+      await new Promise<void>((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          window.removeEventListener('message', onMsg);
+          resolve();
+        };
+        const onMsg = (ev: MessageEvent) => {
+          if (ev.origin !== window.location.origin) return;
+          if (ev.data?.source === 'weblinux-wasm32-host' && ev.data?.type === 'teardown-complete') {
+            finish();
+          }
+        };
+        window.addEventListener('message', onMsg);
+        try {
+          iframeRef.current?.contentWindow?.postMessage(
+            { type: 'weblinux-wasm32-teardown' },
+            window.location.origin
+          );
+        } catch {
+          finish();
+        }
+        setTimeout(finish, 1200);
+      });
+    }
+
+    setIframeActive(false);
+    setLifecycleState('stopped');
+    appendLog('[WebLinux] Runtime stopped and resources released.');
+  }, [appendLog, iframeActive]);
+
+  const startGuest = useCallback(async () => {
+    const runId = activeRunIdRef.current + 1;
+    activeRunIdRef.current = runId;
+    bootStartRef.current = performance.now();
+    setErrorMsg(null);
+    setBootMetrics({});
+    setLogs([]);
+
+    const isCurrent = () => activeRunIdRef.current === runId;
+
+    try {
+      setLifecycleState('preflight');
+      appendLog('[WebLinux] Checking browser capabilities (SharedArrayBuffer, COOP/COEP, Wasm SIMD/BulkMemory)...');
+
+      const machine = new WasmLinuxMachine(2);
+      const preflight = machine.preflight();
+      if (!preflight.ok) {
+        throw new Error(preflight.message);
+      }
+      const caps = await machine.probeCapabilities();
+      if (caps.crossOriginIsolated.status !== 'SUPPORTED' || caps.sharedArrayBuffer.status !== 'SUPPORTED') {
+        throw new Error('crossOriginIsolated + SharedArrayBuffer are required for Linux 6.12 wasm32.');
+      }
+      if (!isCurrent()) return;
+
+      setLifecycleState('loading-artifacts');
+      appendLog('[WebLinux] Fetching and verifying vmlinux.wasm (45.8 MB) and busybox.wasm (3.98 MB)...');
+      const tArt0 = performance.now();
+
+      const baseUri = manifest.imageSource.baseUri.replace(/\/+$/, '');
+      const [vmRes, bbRes] = await Promise.all([
+        fetch(`${baseUri}/vmlinux.wasm`, { cache: 'force-cache' }),
+        fetch(`${baseUri}/busybox.wasm`, { cache: 'force-cache' }),
+      ]);
+      if (!vmRes.ok) throw new Error(`Failed to fetch vmlinux.wasm (${vmRes.status})`);
+      if (!bbRes.ok) throw new Error(`Failed to fetch busybox.wasm (${bbRes.status})`);
+
+      const [vmlinuxBuffer, busyboxBuffer] = await Promise.all([vmRes.arrayBuffer(), bbRes.arrayBuffer()]);
+      if (!isCurrent()) return;
+
+      const vmlinuxBytes = new Uint8Array(vmlinuxBuffer);
+      const busyboxBytes = new Uint8Array(busyboxBuffer);
+
+      const loadedKernel = await machine.verifyKernel(vmlinuxBytes, {
+        abiVersion: 'wasm32-hwjs-linux-6.12',
+        expectedSha256: manifest.integrity.kernelSha256,
+        requiredExports: ['__wasm_call_ctors', 'wasm_start_kernel', 'wasm_syscall', 'hwjs_done'],
+      });
+
+      const router = new ExecutionRouter();
+      const routeDecision = await router.route(
+        {
+          schemaVersion: 1,
+          appId: 'wasm32-busybox',
+          binaryFormat: 'wasm32-hwjs-linux',
+          isa: 'wasm32',
+          abi: 'wasm32-hwjs-linux',
+          sha256: manifest.integrity.initrdSha256 || '0'.repeat(64),
+          preferredTarget: 'wasm32-hwjs',
+          fallbackTarget: 'wasm32-hwjs',
+        },
+        busyboxBytes
+      );
+      if (!routeDecision.integrityVerified) {
+        throw new Error(routeDecision.fallbackReason || 'BusyBox SHA-256 verification failed');
+      }
+      if (!WebAssembly.validate(busyboxBytes)) {
+        throw new Error('busybox.wasm failed WebAssembly.validate()');
+      }
+
+      const artifactMs = Number((performance.now() - tArt0).toFixed(1));
+      setBootMetrics((m) => ({ ...m, artifactMs }));
+      appendLog(
+        `[WebLinux] Verified vmlinux.wasm (${loadedKernel.sizeBytes} B, sha256:${loadedKernel.sha256.slice(0, 12)}) & busybox.wasm in ${artifactMs} ms.`
+      );
+
+      if (!isCurrent()) return;
+      setLifecycleState('initializing-runtime');
+      appendLog('[WebLinux] Initializing HardwareJS runtime host & OPFS persistence layer...');
+      pendingBuffersRef.current = { vmlinuxBuffer, busyboxBuffer, runId };
+      setIframeKey((k) => k + 1);
+      setIframeActive(true);
+    } catch (err: any) {
+      const msg = err?.message || String(err);
+      setErrorMsg(msg);
+      setLifecycleState('error');
+      appendLog(`[Error] ${msg}`);
+    }
+  }, [appendLog, manifest]);
+
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
+      const data = ev.data;
+      if (!data || data.source !== 'weblinux-wasm32-host') return;
+
+      if (data.type === 'host-loaded') {
+        const pending = pendingBuffersRef.current;
+        if (!pending || pending.runId !== activeRunIdRef.current) return;
+        pendingBuffersRef.current = null;
+        iframeRef.current?.contentWindow?.postMessage(
+          {
+            type: 'weblinux-wasm32-boot',
+            vmlinuxBuffer: pending.vmlinuxBuffer,
+            busyboxBuffer: pending.busyboxBuffer,
+            memoryMiB: manifest.runtimeRequirements.minMemoryMB || 512,
+            vcpus: Math.min(manifest.runtimeRequirements.minCores || 2, navigator.hardwareConcurrency || 2),
+          },
+          window.location.origin
+        );
+      } else if (data.type === 'provider-ready') {
+        const count = data.payload?.persistedCount ?? 0;
+        setPersistedFiles(count);
+        setOpfsStatus(count > 0 ? `OPFS restored (${count} entries)` : 'OPFS ready (clean)');
+        setLifecycleState('booting-kernel');
+        appendLog(`[WebLinux] Virtio-FS tunnel ready (OPFS hydrated ${count} entries). Booting Linux 6.12...`);
+      } else if (data.type === 'hwjs-state') {
+        const phase = data.payload?.phase;
+        const running = Boolean(data.payload?.running);
+        if (phase === 'kernel' && running) {
+          const kernelRunningMs = Number((performance.now() - bootStartRef.current).toFixed(1));
+          setBootMetrics((m) => ({ ...m, kernelRunningMs }));
+          setLifecycleState((prev) => (prev === 'shell-ready' ? prev : 'kernel-running'));
+          appendLog(`[Kernel] Linux 6.12 wasm32 running (${kernelRunningMs} ms). Starting BusyBox init...`);
+        } else if (phase === 'halted') {
+          setLifecycleState('stopped');
+          appendLog('[Kernel] Machine halted.');
+        }
+      } else if (data.type === 'shell-ready') {
+        const shellReadyMs = Number((performance.now() - bootStartRef.current).toFixed(1));
+        setBootMetrics((m) => ({ ...m, shellReadyMs }));
+        setLifecycleState('shell-ready');
+        appendLog(`[Userspace] BusyBox 1.37.0 ash shell ready (@hwjs:~#) in ${shellReadyMs} ms.`);
+      } else if (data.type === 'hwjs-fatal') {
+        const line = data.payload?.line || 'Unknown HardwareJS fatal error';
+        setErrorMsg(line);
+        setLifecycleState('error');
+        appendLog(`[Fatal] ${line}`);
+      } else if (data.type === 'hwjs-notice') {
+        if (data.payload?.line) appendLog(`[Notice] ${data.payload.line}`);
+      } else if (data.type === 'opfs-persist') {
+        if (data.payload?.ok) {
+          setPersistedFiles(data.payload.count ?? 0);
+          setOpfsStatus(`OPFS synced (${data.payload.count ?? 0} entries)`);
+        } else {
+          setOpfsStatus(`OPFS error: ${data.payload?.error || 'unknown'}`);
+        }
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [appendLog, manifest]);
+
+  useEffect(() => {
+    void startGuest();
+    return () => {
+      activeRunIdRef.current += 1;
+    };
+  }, []);
+
+  const handleRestart = async () => {
+    await stopGuest();
+    await startGuest();
+  };
+
+  const handleCopyLog = async () => {
+    try {
+      await navigator.clipboard.writeText(logs.join('\n'));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard unavailable in headless context
+    }
+  };
+
+  const progress = STATE_PROGRESS[lifecycleState] ?? 0;
+
+  return (
+    <div className="relative h-screen w-screen flex flex-col bg-[#050612] text-slate-100 overflow-hidden">
+      <AuroraBackdrop />
+
+      {/* Top Control Header */}
+      <header className="relative z-10 px-4 py-2.5 border-b border-white/15 bg-[#0c0f24]/80 backdrop-blur-xl flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={async () => {
+              await stopGuest();
+              onExit();
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back</span>
+          </button>
+          <div className="flex items-center gap-2">
+            <Terminal className="w-4 h-4 text-cyan-400" />
+            <span className="font-semibold text-sm text-white">{manifest.name}</span>
+            <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              Experimental wasm32
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          <span
+            data-testid="wasm32-lifecycle-state"
+            className={`px-2.5 py-1 rounded-full font-mono border ${
+              lifecycleState === 'shell-ready'
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                : lifecycleState === 'error'
+                ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+            }`}
+          >
+            {lifecycleState} ({progress}%)
+          </span>
+
+          <button
+            type="button"
+            onClick={() => void startGuest()}
+            disabled={lifecycleState !== 'idle' && lifecycleState !== 'stopped' && lifecycleState !== 'error'}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium bg-emerald-600/80 hover:bg-emerald-500 disabled:opacity-40 text-white cursor-pointer"
+          >
+            <Play className="w-3.5 h-3.5" />
+            <span>Start Linux</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void stopGuest()}
+            disabled={lifecycleState === 'stopped' || lifecycleState === 'idle'}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium bg-rose-600/80 hover:bg-rose-500 disabled:opacity-40 text-white cursor-pointer"
+          >
+            <Square className="w-3.5 h-3.5" />
+            <span>Stop Linux</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleRestart()}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium bg-indigo-600/80 hover:bg-indigo-500 text-white cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Restart Linux</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Split Body */}
+      <div className="relative z-10 flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-4 gap-3 p-3">
+        {/* Left Diagnostics Sidebar */}
+        <aside className="lg:col-span-1 rounded-2xl border border-white/15 bg-[#0c0f24]/75 backdrop-blur-xl p-3 flex flex-col gap-3 min-h-0 overflow-hidden">
+          <div className="space-y-1.5 text-xs border-b border-white/10 pb-2.5">
+            <div className="flex items-center gap-1.5 text-slate-300 font-semibold">
+              <Cpu className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Kernel & Userspace</span>
+            </div>
+            <div className="text-[11px] font-mono text-slate-400 break-all">
+              <div>Kernel: {manifest.kernelCompatibility}</div>
+              <div>Userspace: BusyBox 1.37.0 (musl 1.2.5)</div>
+              <div>SHA: {manifest.integrity.kernelSha256?.slice(0, 16)}...</div>
+            </div>
+          </div>
+
+          <div className="space-y-1 text-xs border-b border-white/10 pb-2.5">
+            <div className="flex items-center gap-1.5 text-slate-300 font-semibold">
+              <HardDrive className="w-3.5 h-3.5 text-purple-400" />
+              <span>OPFS Persistence</span>
+            </div>
+            <div data-testid="wasm32-opfs-status" className="text-[11px] font-mono text-slate-400">
+              {opfsStatus} ({persistedFiles} files/dirs)
+            </div>
+            <div className="text-[11px] font-mono text-slate-500">
+              {bootMetrics.artifactMs ? `Fetch+Verify: ${bootMetrics.artifactMs} ms` : ''}
+              {bootMetrics.kernelRunningMs ? ` | Kernel: ${bootMetrics.kernelRunningMs} ms` : ''}
+              {bootMetrics.shellReadyMs ? ` | Shell: ${bootMetrics.shellReadyMs} ms` : ''}
+            </div>
+          </div>
+
+          {errorMsg && (
+            <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+              <span className="break-words">{errorMsg}</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              Boot Diagnostics
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleCopyLog()}
+              className="flex items-center gap-1 px-2 py-1 rounded text-[11px] bg-white/10 hover:bg-white/15 text-slate-300 cursor-pointer"
+            >
+              {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+              <span>{copied ? 'Copied' : 'Copy Log'}</span>
+            </button>
+          </div>
+
+          <div
+            data-testid="wasm32-boot-logs"
+            className="flex-1 min-h-0 overflow-y-auto rounded-xl bg-black/40 border border-white/10 p-2 font-mono text-[11px] text-slate-300 space-y-1"
+          >
+            {logs.map((line, idx) => (
+              <div key={idx} className="leading-snug break-words">
+                {line}
+              </div>
+            ))}
+            <div ref={logEndRef} />
+          </div>
+        </aside>
+
+        {/* Right Interactive Terminal Frame */}
+        <section className="lg:col-span-3 rounded-2xl border border-white/15 bg-[#070914] overflow-hidden relative min-h-0 flex flex-col">
+          {iframeActive ? (
+            <iframe
+              key={iframeKey}
+              ref={iframeRef}
+              src="/wasm32-host.html"
+              title="WebLinux wasm32 Console"
+              data-testid="wasm32-host-iframe"
+              className="w-full h-full border-0 flex-1"
+            />
+          ) : (
+            <div className="flex-1 flex items-center justify-center text-sm text-slate-400 font-mono">
+              {lifecycleState === 'stopped'
+                ? 'Linux wasm32 runtime stopped. Click "Start Linux" to boot.'
+                : 'Preparing WebAssembly-native Linux runtime...'}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};

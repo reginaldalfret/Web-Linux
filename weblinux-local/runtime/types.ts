@@ -3,7 +3,20 @@
  * Provides an independent abstraction layer over the underlying WebAssembly Linux kernel.
  */
 
-export type DistributionId = 'debian' | 'debian-firefox' | 'ubuntu' | 'ubuntu-kde-epiphany' | 'fedora' | 'fedora-kde' | 'arch' | 'arch-kde' | 'opensuse-tumbleweed-kde' | 'alpine-kde' | 'kali-lab' | 'ubuntu-gnome' | 'ubuntu-kde';
+export type DistributionId = 'debian' | 'debian-firefox' | 'ubuntu' | 'ubuntu-kde-epiphany' | 'fedora' | 'fedora-kde' | 'arch' | 'arch-kde' | 'opensuse-tumbleweed-kde' | 'alpine-kde' | 'kali-lab' | 'ubuntu-gnome' | 'ubuntu-kde' | 'wasm32-linux';
+
+export type Wasm32LifecycleState =
+  | 'idle'
+  | 'preflight'
+  | 'loading-artifacts'
+  | 'initializing-runtime'
+  | 'booting-kernel'
+  | 'kernel-running'
+  | 'initializing-userspace'
+  | 'shell-ready'
+  | 'stopping'
+  | 'stopped'
+  | 'error';
 
 export type DesktopEnvironmentId = 'kde-plasma' | 'gnome' | 'xfce' | 'cli' | 'ubuntu-gnome' | 'ubuntu-kde' | 'arch-kde' | 'opensuse-tumbleweed-kde' | 'fedora-kde' | 'alpine-kde';
 
@@ -46,7 +59,7 @@ export interface DistributionManifest {
   id: DistributionId;
   name: string;
   releaseVersion: string;
-  architecture: 'riscv64' | 'wasm64' | 'x86_64';
+  architecture: 'riscv64' | 'wasm64' | 'wasm32' | 'x86_64';
   kernelCompatibility: string;
   defaultDesktop: DesktopEnvironmentId;
   supportedDesktops: DesktopEnvironmentId[];

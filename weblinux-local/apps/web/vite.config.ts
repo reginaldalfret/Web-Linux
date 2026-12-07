@@ -46,7 +46,14 @@ export default defineConfig({
                 if (stat.isFile()) {
                   const totalSize = stat.size;
                   const etag = `"${stat.size}-${Math.floor(stat.mtimeMs)}"`;
-                  res.setHeader('Content-Type', diskSubpath.endsWith('.json') ? 'application/json' : 'application/octet-stream');
+                  const contentType = diskSubpath.endsWith('.json')
+                    ? 'application/json'
+                    : diskSubpath.endsWith('.js')
+                    ? 'application/javascript; charset=utf-8'
+                    : diskSubpath.endsWith('.wasm')
+                    ? 'application/wasm'
+                    : 'application/octet-stream';
+                  res.setHeader('Content-Type', contentType);
                   res.setHeader('Accept-Ranges', 'bytes');
                   res.setHeader('ETag', etag);
                   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

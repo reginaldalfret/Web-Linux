@@ -11,15 +11,15 @@ import { DirectWasmExecutor } from './DirectWasmExecutor.ts';
 import { AotModuleRegistry } from './AotModuleRegistry.ts';
 import { sharedExecutionProfiler } from '../performance/ExecutionProfiler.ts';
 
-export type ExecutionTarget = 'direct-wasm' | 'aot-wasm' | 'riscv-jit';
-export type BinaryFormat = 'wasm-wasi' | 'aot-wasm-bundle' | 'riscv64-elf';
+export type ExecutionTarget = 'direct-wasm' | 'aot-wasm' | 'riscv-jit' | 'wasm32-hwjs';
+export type BinaryFormat = 'wasm-wasi' | 'aot-wasm-bundle' | 'riscv64-elf' | 'wasm32-hwjs-linux';
 
 export interface ExecutionManifest {
   schemaVersion: 1;
   appId: string;
   binaryFormat: BinaryFormat;
   isa: 'wasm32' | 'wasm64' | 'riscv64';
-  abi: 'wasi-preview1' | 'weblinux-aot' | 'linux-elf';
+  abi: 'wasi-preview1' | 'weblinux-aot' | 'linux-elf' | 'wasm32-hwjs-linux';
   sha256: string;
   requiredImports?: string[];
   memoryPages?: number;
@@ -79,6 +79,18 @@ export class ExecutionRouter {
         });
       }
       integrityVerified = true;
+    }
+
+    // Rule 0: Native wasm32-hwjs Linux 6.12 kernel/userspace profile
+    if (manifest.binaryFormat === 'wasm32-hwjs-linux') {
+      return this.record({
+        appId: manifest.appId,
+        selectedTarget: 'wasm32-hwjs',
+        fallbackUsed: false,
+        fallbackReason: null,
+        integrityVerified,
+        timestamp: new Date().toISOString(),
+      });
     }
 
     // Rule 1: Genuine Linux kernel process requirement cannot be satisfied by browser-native WASI

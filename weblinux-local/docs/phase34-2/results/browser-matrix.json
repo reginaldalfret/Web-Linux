@@ -1,0 +1,51 @@
+{
+  "timestamp": "2026-12-07T12:52:23.126Z",
+  "edge": {
+    "browser": "msedge",
+    "existingDistrosOk": true,
+    "timings": {
+      "appLoadMs": 1806,
+      "coldKernelRunningMs": 2116,
+      "coldShellReadyMs": 2843,
+      "warmShellReadyMs": 1521,
+      "reloadShellReadyMs": 1519
+    },
+    "persistedAfterRestart": true,
+    "persistedAfterRefresh": true,
+    "bootLogs": [
+      "[WebLinux] Checking browser capabilities (SharedArrayBuffer, COOP/COEP, Wasm SIMD/BulkMemory)...",
+      "[WebLinux] Fetching and verifying vmlinux.wasm (45.8 MB) and busybox.wasm (3.98 MB)...",
+      "[WebLinux] Verified vmlinux.wasm (45811002 B, sha256:3c2abcbf9e74) & busybox.wasm in 865.5 ms.",
+      "[WebLinux] Initializing HardwareJS runtime host & OPFS persistence layer...",
+      "[WebLinux] Virtio-FS tunnel ready (OPFS hydrated 0 entries). Booting Linux 6.12...",
+      "[Kernel] Linux 6.12 wasm32 running (1760.6 ms). Starting BusyBox init...",
+      "[Userspace] BusyBox 1.37.0 ash shell ready (@hwjs:~#) in 2485.8 ms."
+    ],
+    "shellSample": "   12 0         0:00 [rcu_sched]\n   13 0         0:00 [rcu_exp_par_gp_]\n   14 0         0:00 [rcu_exp_gp_kthr]\n   15 0         0:00 [migration/0]\n   16 0         0:00 [cpuhp/0]\n   17 0         0:00 [cpuhp/1]\n   18 0         0:00 [migration/1]\n   19 0         0:00 [ksoftirqd/1]\n   20 0         0:00 [kworker/1:0-eve]\n   21 0         0:00 [kworker/1:0H]\n   22 0         0:00 [kworker/u9:0-ev]\n   23 0         0:00 [kworker/u10:0]\n   24 0         0:00 [kdevtmpfs]\n   25 0         0:00 [kworker/R-inet_]\n   26 0         0:00 [oom_reaper]\n   27 0         0:00 [kworker/R-write]\n   28 0         0:00 [kcompactd0]\n   29 0         0:00 [kworker/R-kbloc]\n   30 0         0:00 [kworker/R-rpcio]\n   31 0         0:00 [kworker/u9:1]\n   32 0         0:00 [kworker/R-xprti]\n   33 0         0:00 [wasm-tickd]\n   34 0         0:00 [wasm-tickd/1]\n   35 0         0:00 [wasm-ttyd]\n   36 0         0:00 [wasm-irqd/0]\n   37 0         0:00 [wasm-irqd/1]\n   38 0         0:00 [wasm-serd]\n   39 0         0:00 [kswapd0]\n   40 0         0:00 [kworker/R-nfsio]\n   41 0         0:00 [kworker/R-cifsi]\n   42 0         0:00 [kworker/R-smb3d]\n   43 0         0:00 [kworker/R-cifsf]\n   44 0         0:00 [kworker/R-cifso]\n   45 0         0:00 [kworker/R-defer]\n   46 0         0:00 [kworker/R-serve]\n   47 0         0:00 [drmfb-flushd]\n   48 0         0:00 [kworker/u9:2-ev]\n   49 0         0:00 [kworker/R-mld]\n   50 0         0:00 [kworker/R-ipv6_]\n   51 0         0:00 [kworker/u8:1]\n   52 0         0:00 [wasmdrm-hotplug]\n   ",
+    "pageErrors": []
+  },
+  "chrome": {
+    "browser": "chrome",
+    "existingDistrosOk": true,
+    "timings": {
+      "appLoadMs": 1220,
+      "coldKernelRunningMs": 1728,
+      "coldShellReadyMs": 2378,
+      "warmShellReadyMs": 1533,
+      "reloadShellReadyMs": 1503
+    },
+    "persistedAfterRestart": true,
+    "persistedAfterRefresh": true,
+    "bootLogs": [
+      "[WebLinux] Checking browser capabilities (SharedArrayBuffer, COOP/COEP, Wasm SIMD/BulkMemory)...",
+      "[WebLinux] Fetching and verifying vmlinux.wasm (45.8 MB) and busybox.wasm (3.98 MB)...",
+      "[WebLinux] Verified vmlinux.wasm (45811002 B, sha256:3c2abcbf9e74) & busybox.wasm in 623.5 ms.",
+      "[WebLinux] Initializing HardwareJS runtime host & OPFS persistence layer...",
+      "[WebLinux] Virtio-FS tunnel ready (OPFS hydrated 0 entries). Booting Linux 6.12...",
+      "[Kernel] Linux 6.12 wasm32 running (1393.4 ms). Starting BusyBox init...",
+      "[Userspace] BusyBox 1.37.0 ash shell ready (@hwjs:~#) in 2038.9 ms."
+    ],
+    "shellSample": "   12 0         0:00 [rcu_sched]\n   13 0         0:00 [rcu_exp_par_gp_]\n   14 0         0:00 [rcu_exp_gp_kthr]\n   15 0         0:00 [migration/0]\n   16 0         0:00 [cpuhp/0]\n   17 0         0:00 [cpuhp/1]\n   18 0         0:00 [migration/1]\n   19 0         0:00 [ksoftirqd/1]\n   20 0         0:00 [kworker/1:0-eve]\n   21 0         0:00 [kworker/1:0H]\n   22 0         0:00 [kworker/u9:0-ev]\n   23 0         0:00 [kworker/u10:0]\n   24 0         0:00 [kdevtmpfs]\n   25 0         0:00 [kworker/R-inet_]\n   26 0         0:00 [oom_reaper]\n   27 0         0:00 [kworker/R-write]\n   28 0         0:00 [kcompactd0]\n   29 0         0:00 [kworker/R-kbloc]\n   30 0         0:00 [kworker/R-rpcio]\n   31 0         0:00 [kworker/u9:1]\n   32 0         0:00 [kworker/R-xprti]\n   33 0         0:00 [wasm-tickd]\n   34 0         0:00 [wasm-tickd/1]\n   35 0         0:00 [wasm-ttyd]\n   36 0         0:00 [wasm-irqd/0]\n   37 0         0:00 [wasm-irqd/1]\n   38 0         0:00 [wasm-serd]\n   39 0         0:00 [kswapd0]\n   40 0         0:00 [kworker/R-nfsio]\n   41 0         0:00 [kworker/R-cifsi]\n   42 0         0:00 [kworker/R-smb3d]\n   43 0         0:00 [kworker/R-cifsf]\n   44 0         0:00 [kworker/R-cifso]\n   45 0         0:00 [kworker/R-defer]\n   46 0         0:00 [kworker/R-serve]\n   47 0         0:00 [drmfb-flushd]\n   48 0         0:00 [kworker/u9:2-ev]\n   49 0         0:00 [kworker/R-mld]\n   50 0         0:00 [kworker/R-ipv6_]\n   51 0         0:00 [kworker/u8:1]\n   52 0         0:00 [wasmdrm-hotplug]\n   ",
+    "pageErrors": []
+  }
+}

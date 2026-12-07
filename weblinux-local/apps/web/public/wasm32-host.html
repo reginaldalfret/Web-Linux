@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WebLinux wasm32 Runtime Host</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #070914;
+      color: #e2e8f0;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    #hwjs {
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="hwjs"></div>
+  <script src="/wasm32-provider.js"></script>
+  <script>
+    (function () {
+      let started = false;
+      let shellPromptSeen = false;
+      let pollTimer = null;
+      let lastText = '';
+
+      function post(type, payload) {
+        try {
+          window.parent.postMessage({ source: 'weblinux-wasm32-host', type, payload }, window.location.origin);
+        } catch (err) {
+          console.error('[wasm32-host] postMessage failed:', err);
+        }
+      }
+
+      function inspectDom() {
+        const text = (document.body && document.body.innerText) || '';
+        if (text !== lastText) {
+          lastText = text;
+          post('terminal-snapshot', { text });
+        }
+        if (!shellPromptSeen && (text.includes('@hwjs:~#') || text.includes('@hwjs:/#'))) {
+          shellPromptSeen = true;
+          post('shell-ready', { timestamp: Date.now() });
+        }
+      }
+
+      window.addEventListener('message', async (ev) => {
+        if (ev.origin !== window.location.origin) return;
+        const msg = ev.data;
+        if (!msg || typeof msg !== 'object') return;
+
+        if (msg.type === 'weblinux-wasm32-boot') {
+          if (started) return;
+          started = true;
+          try {
+            const vmlinuxBytes = new Uint8Array(msg.vmlinuxBuffer);
+            const busyboxBytes = new Uint8Array(msg.busyboxBuffer);
+            const info = await window.weblinuxWasm32Bootstrap({
+              vmlinuxBytes,
+              busyboxBytes,
+              memoryMiB: msg.memoryMiB || 512,
+              vcpus: msg.vcpus || 2,
+              onState: (s) => post('hwjs-state', s),
+              onFatal: (line) => post('hwjs-fatal', { line }),
+              onNotice: (line) => post('hwjs-notice', { line }),
+              onPersist: (p) => post('opfs-persist', p),
+            });
+            post('provider-ready', { persistedCount: info.persistedCount });
+
+            const script = document.createElement('script');
+            script.src = '/disk/wasm32-linux/hardware.js';
+            script.onerror = () => post('hwjs-fatal', { line: 'Failed to load /disk/wasm32-linux/hardware.js' });
+            document.body.appendChild(script);
+
+            pollTimer = setInterval(inspectDom, 120);
+          } catch (err) {
+            post('hwjs-fatal', { line: err && err.message ? err.message : String(err) });
+          }
+        } else if (msg.type === 'weblinux-wasm32-teardown') {
+          if (pollTimer) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+          }
+          try {
+            const st = globalThis.hardwarejs && globalThis.hardwarejs.weblinuxState;
+            if (st && typeof st.flushPersist === 'function') {
+              await st.flushPersist();
+            }
+            if (st && st.host && typeof st.host.teardown === 'function') {
+              st.host.teardown();
+            }
+          } catch (err) {
+            console.warn('[wasm32-host] teardown warning:', err);
+          }
+          post('teardown-complete', {});
+        } else if (msg.type === 'weblinux-wasm32-flush-opfs') {
+          try {
+            const st = globalThis.hardwarejs && globalThis.hardwarejs.weblinuxState;
+            if (st && typeof st.flushPersist === 'function') {
+              await st.flushPersist();
+            }
+            post('opfs-flushed', { ok: true });
+          } catch (err) {
+            post('opfs-flushed', { ok: false, error: err && err.message ? err.message : String(err) });
+          }
+        }
+      });
+
+      post('host-loaded', { crossOriginIsolated: Boolean(window.crossOriginIsolated) });
+    })();
+  </script>
+</body>
+</html>
