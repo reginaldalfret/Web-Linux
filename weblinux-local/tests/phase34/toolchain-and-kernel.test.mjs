@@ -13,7 +13,7 @@ test('Phase 34.1: Toolchain validator inspects host tools and verifies vmlinux-w
   assert.equal(res.kernelArtifact.hasSyscall0, true);
   assert.equal(res.kernelArtifact.importsCount, 20);
   assert.equal(res.kernelArtifact.exportsCount, 10994);
-  assert.equal(res.upstreamBlocked, true); // brintos/hwjs-cc.git unavailable
+  assert.equal(res.upstreamBlocked, false); // Phase 34.1: recovered on gitlab.com/brintos
 });
 
 test('Phase 34.2: WasmKernelLoader verifies valid kernel artifact and rejects tampered SHA-256', async () => {

@@ -22,6 +22,8 @@ import {
 } from './WasmDevices.ts';
 import { probeRuntimeCapabilities } from '../capabilities/browserCapabilities.ts';
 import type { RuntimeCapabilityReport } from '../capabilities/browserCapabilities.ts';
+import { runWasmBootPreflight } from './WasmBootPreflight.ts';
+import type { WasmBootPreflightReport } from './WasmBootPreflight.ts';
 
 export class WasmLinuxMachine {
   public readonly profile = 'experimental-wasm-native' as const;
@@ -43,6 +45,10 @@ export class WasmLinuxMachine {
     this.scheduler = new WasmCpuScheduler(maxWorkers);
     this.processRuntime = new WasmProcessRuntime(this.memoryManager, this.scheduler);
     this.syscallBridge = new WasmSyscallBridge(this.processRuntime, this.consoleDevice);
+  }
+
+  public preflight(): WasmBootPreflightReport {
+    return runWasmBootPreflight();
   }
 
   public async probeCapabilities(): Promise<RuntimeCapabilityReport> {
