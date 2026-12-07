@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "phase": 34,
+  "targetArchitecture": "wasm32-weblinux-musl",
+  "legacyKernel": {
+    "artifact": "apps/web/public/runtime/vmlinux-wasm64_nommu.wasm",
+    "sizeBytes": 7380050,
+    "sha256": "31287a56f4d80f5767dc2e07abf1986a3722a6fb6f1bef72d714d189a2e65c49",
+    "banner": "Linux version 7.0.0+ (clang 18.1.2)",
+    "importsCount": 20,
+    "exportsCount": 10994
+  },
+  "upstreamReferences": {
+    "unkernel": {
+      "url": "https://github.com/pithings/unkernel.git",
+      "commit": "c035669cf3d5b7dc912de8682f9c569823006862",
+      "status": "accessible",
+      "license": "GPL-2.0 (kernel) / MIT (SDK)"
+    },
+    "brintosHwjsCc": {
+      "url": "https://github.com/brintos/hwjs-cc.git",
+      "status": "unavailable (Repository not found)",
+      "license": "MIT (drivers/musl) / LGPL (glibc) / GPL (binfmt_wasm)"
+    },
+    "brintosLlvm": {
+      "url": "https://github.com/brintos/llvm-project.git",
+      "status": "unavailable (Repository not found)",
+      "license": "Apache-2.0 WITH LLVM-exception"
+    }
+  }
+}
