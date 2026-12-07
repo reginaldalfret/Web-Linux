@@ -212,10 +212,10 @@
     // in one slot: 48 MiB of code left, 8.5 with this.)
     if (before) {
       jit_released += before;
-      if (jit_released >= 16384) {
+      if (jit_released >= 32768) {
         jit_released = 0;
         try {
-          new ArrayBuffer(64 << 20);
+          new ArrayBuffer(16 << 20);
         } catch (error) {
         }
       }
@@ -1107,6 +1107,26 @@
 
   /// Callbacks from the main thread.
   const message_callbacks = {
+    jit_module_push: (m) => {
+      if (jit_share && m && m.key && m.module && !jit_shared.has(m.key)) {
+        jit_shared.set(m.key, m.module);
+      }
+    },
+    jit_module_push_batch: (m) => {
+      if (jit_share && m && Array.isArray(m.items)) {
+        for (let i = 0; i < m.items.length; i++) {
+          const item = m.items[i];
+          if (item && item.key && item.module && !jit_shared.has(item.key)) {
+            jit_shared.set(item.key, item.module);
+          }
+        }
+      }
+    },
+    dl_load_push: (m) => {
+      if (m && m.key && m.module && !dl_shared.has(m.key)) {
+        dl_shared.set(m.key, m.module);
+      }
+    },
     init: (message) => {
       variant = message.variant;
       arch_bits = variant.startsWith("wasm32_") ? 32 : 64;
@@ -1402,7 +1422,7 @@
                 const t0 = performance.now();
                 if (!module) {
                   // A copy: a module cannot be compiled from shared memory.
-                  const bytes = new Uint8Array(memory.buffer).slice(start, start + Number(len));
+                  const bytes = new Uint8Array(memory.buffer, start, Number(len)).slice();
                   module = jit_compile(bytes);
                   if (shared_key) {
                     jit_shared.set(shared_key, module);

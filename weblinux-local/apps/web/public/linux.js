@@ -622,10 +622,16 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       }
     },
 
-    dl_load: (message) => {
+    dl_load: (message, senderWorker) => {
       // (26) A Worker loaded a library: how it got the module ("compile": it compiled one, and this is it).
-      if (message.module && !dl_modules.has(message.key)) {
+      const isNew = Boolean(message.module && !dl_modules.has(message.key));
+      if (isNew) {
         dl_modules.set(message.key, message.module);
+        for (const t of Object.values(tasks)) {
+          if (t && t.worker && t.worker !== senderWorker && !t.kill && !t.is_kthread) {
+            try { t.worker.postMessage({ method: "dl_load_push", key: message.key, module: message.module }); } catch {}
+          }
+        }
       }
       dl_log.push({ key: message.key, how: message.how, size: message.size, us: message.us, runner: message.runner });
       if (dl_log.length > 20000) {
@@ -633,7 +639,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       }
     },
 
-    jit_module: (message) => {
+    jit_module: (message, senderWorker) => {
       // (29) A Worker installed a batch: how it got the module ("compile": it compiled one, and this is it).
       const kib = Math.ceil(message.size * 3.5 / 1024);
       if (message.program) {
@@ -658,6 +664,9 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
         jit_modules.set(message.key, message.module);
         jit_kib.set(message.key, kib);
         jit_kept_kib += kib;
+        if (!message.program && message.size >= 4096) {
+          queue_jit_push(message.key, message.module, senderWorker);
+        }
         while (jit_kept_kib > jit_keep_kib && jit_modules.size > 1) {
           const oldest = jit_modules.keys().next().value;
           jit_modules.delete(oldest);
@@ -784,6 +793,31 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
   const jit_modules = new Map();
   const jit_kib = new Map();
   let jit_kept_kib = 0;
+  const jit_push_queue = [];
+  let jit_push_timer = null;
+  const queue_jit_push = (key, module, senderWorker) => {
+    jit_push_queue.push({ key, module, senderWorker });
+    if (jit_push_queue.length > 64) jit_push_queue.shift();
+    if (jit_push_timer !== null) return;
+    jit_push_timer = setTimeout(() => {
+      jit_push_timer = null;
+      if (!jit_push_queue.length) return;
+      const batch = jit_push_queue.splice(0, jit_push_queue.length);
+      for (const t of Object.values(tasks)) {
+        if (t && t.worker && !t.kill && !t.is_kthread) {
+          const items = [];
+          for (let i = 0; i < batch.length; i++) {
+            if (batch[i].senderWorker !== t.worker) {
+              items.push({ key: batch[i].key, module: batch[i].module });
+            }
+          }
+          if (items.length) {
+            try { t.worker.postMessage({ method: "jit_module_push_batch", items }); } catch {}
+          }
+        }
+      }
+    }, 250);
+  };
   const jit_log = { program_hits: 0, program_compiles: 0, hits: 0, compiles: 0, hit_us: 0, compile_us: 0, evicted: 0, bytes_hit: 0, bytes_compiled: 0 };
   /// Memory shared between all CPUs.
   const memory = new WebAssembly.Memory({
@@ -865,6 +899,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
     const spare = spare_runners.shift();
     if (spare) {
       const kthread = /^(kworker|ksoftirqd|migration|rcu_|watchdog|khungtaskd|kcompactd|kswapd|idle|irq\/)/.test(runner_name);
+      spare.is_kthread = kthread;
       spare.worker.postMessage({ ...options, method: "assign", runner_name: runner_name,
                                  jit_modules: !kthread && jit_share ? jit_modules : null,
                                  dl_modules: !kthread && (dl_enabled || share_programs) ? dl_modules : null,
@@ -872,6 +907,7 @@ const linux = async (worker_url, variant, vmlinux, boot_cmdline, initrd, log, co
       tasks[new_task] = spare;
     } else {
       tasks[new_task] = make_vmlinux_runner(runner_name, options);
+      tasks[new_task].is_kthread = /^(kworker|ksoftirqd|migration|rcu_|watchdog|khungtaskd|kcompactd|kswapd|idle|irq\/)/.test(runner_name);
     }
 
     // Replace it (after the hand-over above: this is not on the new task's critical path).
