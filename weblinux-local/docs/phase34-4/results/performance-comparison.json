@@ -1,0 +1,13 @@
+{
+  "phase": "34.4",
+  "note": "wasm32 CLI (Bash 5.2 + Coreutils 9.5 + GNU utils + Git 2.47.1 + CPython 3.12.7) compared against Phase 34.3 baseline; legacy RISC-V boots full KDE Plasma 6 desktop so workloads are not 1:1 equivalent.",
+  "fiveTrialDebianWasm32RebootMs": {
+    "trials": [2556, 2966, 2904, 2151, 2583],
+    "medianMs": 2583,
+    "meanMs": 2632,
+    "minMs": 2151,
+    "maxMs": 2966
+  },
+  "edgeMeanShellReadyMs": 4082,
+  "chromeMeanShellReadyMs": 3427
+}

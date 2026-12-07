@@ -1,0 +1,11 @@
+{
+  "phase": "34.4",
+  "opfsIsolation": "weblinux-wasm32-fs-<distroId>",
+  "stopStartPersistence": {
+    "edge": { "debian-wasm32": true, "alpine-wasm32": true },
+    "chrome": { "debian-wasm32": true, "alpine-wasm32": true }
+  },
+  "browserReloadPersistence": {
+    "edge": { "debian-wasm32": true }
+  }
+}

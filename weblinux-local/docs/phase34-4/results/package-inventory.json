@@ -1,0 +1,25 @@
+{
+  "phase": "34.4",
+  "busyboxCount": 0,
+  "hasBusyBox": false,
+  "sharedLibraries": ["zlib-1.3.2 (libz.a)", "libc-glibc.so (2.43)", "libc-musl.so (1.2.5)"],
+  "binaries": {
+    "init": { "name": "weblinux-init", "glibcBytes": 11762, "muslBytes": 8990 },
+    "bash": { "version": "5.2", "glibc": true, "musl": true },
+    "coreutils": { "version": "9.5", "glibc": true, "musl": true },
+    "grep": { "version": "3.11", "glibcBytes": 358759, "muslBytes": 1446302 },
+    "sed": { "version": "4.9", "glibcBytes": 374671, "muslBytes": 619585 },
+    "gawk": { "version": "5.3.0", "glibcBytes": 1653383, "muslBytes": 1816299 },
+    "findutils": { "version": "4.10.0", "glibcBytes": 577040, "muslBytes": 912909 },
+    "tar": { "version": "1.35", "glibcBytes": 1114935, "muslBytes": 1660322 },
+    "gzip": { "version": "1.13", "glibcBytes": 190421, "muslBytes": 390716 },
+    "xz": { "version": "5.6.2", "glibcBytes": 1177788, "muslBytes": 1400410 },
+    "bzip2": { "version": "1.0.8", "glibcBytes": 205253, "muslBytes": 214459 },
+    "diffutils": { "version": "3.10", "glibcBytes": 975123, "muslBytes": 1298396 },
+    "patch": { "version": "2.7.6", "glibcBytes": 861933, "muslBytes": 1312665 },
+    "make": { "version": "4.4.1", "glibcBytes": 1176464, "muslBytes": 1541692 },
+    "which": { "version": "2.21", "glibcBytes": 75900, "muslBytes": 272868 },
+    "git": { "version": "2.47.1", "glibcBytes": 8628044, "muslBytes": 9009409 },
+    "cpython": { "version": "3.12.7", "glibcBytes": 39073328, "muslStatus": "pending" }
+  }
+}

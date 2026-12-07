@@ -1,0 +1,72 @@
+{
+  "phase": "34.4",
+  "toolchain": {
+    "llvm": "LLVM 22.0.0git (clang + wasm-ld)",
+    "coroutinizer": "HwjsCoroutinize",
+    "drivers": ["brintcc", "brintc++", "brintld", "brintar", "brintconfigure", "brintmake"],
+    "libcs": {
+      "glibc": "2.43 (wasm32-hwjs-linux-gnu)",
+      "musl": "1.2.5 (wasm32-hwjs-linux-musl)"
+    },
+    "librariesBuilt": ["zlib-1.3.2 (libz.a) for glibc and musl"]
+  },
+  "coreTargets": {
+    "cpython3": {
+      "version": "3.12.7",
+      "glibcStatus": "PASS",
+      "glibcBinaryBytes": 39073328,
+      "glibcGuestTest": "PY_OK 4999950000 {\"v\": [3, 12]} 3c0ec3d74967 (Node vmlinux.wasm + Edge/Chrome 5/5 glibc distros)",
+      "muslStatus": "IN_PROGRESS_OR_PENDING"
+    },
+    "git": {
+      "version": "2.47.1",
+      "glibcStatus": "PASS",
+      "glibcBinaryBytes": 8628044,
+      "muslStatus": "PASS",
+      "muslBinaryBytes": 9009409,
+      "guestTest": "git init + add + commit + log verified in Edge & Chrome across all 6 wasm32 distros"
+    },
+    "pid1Init": {
+      "name": "weblinux-init",
+      "glibcBytes": 11762,
+      "muslBytes": 8990,
+      "guestTest": "INIT_OK + /proc/version as PID 1 on vmlinux.wasm",
+      "fullSystemdStatus": "BLOCKED",
+      "systemdBlocker": "Requires cgroups v2, netlink/udev daemon, meson cross-toolchain, and D-Bus service manager integration not present in browser guest."
+    }
+  },
+  "packageManagers": [
+    {
+      "name": "apk-tools",
+      "version": "2.14.6",
+      "distro": "alpine-wasm32",
+      "status": "BLOCKED",
+      "blocker": "Compile failed in libfetch/openssl-compat.h:1:10: fatal error: 'openssl/crypto.h' file not found; requires OpenSSL libcrypto/libssl and guest TLS networking (disabled by Phase 34.3/34.4 security policy)."
+    },
+    {
+      "name": "apt / dpkg",
+      "distro": "debian-wasm32, ubuntu-wasm32",
+      "status": "BLOCKED",
+      "blocker": "apt requires C++ libapt-pkg, gnutls/libgcrypt, xxhash, lz4, zstd, and guest networking; dpkg archive mirror returned invalid tarball in WSL offline build and requires perl/libmd/liblzma integration."
+    },
+    {
+      "name": "pacman",
+      "version": "7.0.0",
+      "distro": "arch-wasm32",
+      "status": "BLOCKED",
+      "blocker": "Pacman 7.0.0 requires Meson build system (not installed in Fedora-45 WSL host) plus libarchive, gpgme, libcurl, and OpenSSL."
+    },
+    {
+      "name": "dnf / rpm",
+      "distro": "fedora-wasm32",
+      "status": "BLOCKED",
+      "blocker": "Requires libdnf (C++/CMake), libsolv, librpm, sqlite, popt, libcurl, OpenSSL, and guest networking."
+    },
+    {
+      "name": "zypper / rpm",
+      "distro": "opensuse-wasm32",
+      "status": "BLOCKED",
+      "blocker": "Requires libzypp (C++), Boost, libsolv, librpm, libcurl, OpenSSL, and guest networking."
+    }
+  ]
+}

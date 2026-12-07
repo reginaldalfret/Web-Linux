@@ -1,0 +1,29 @@
+{
+  "phase": "34.4",
+  "gnuAndScm": {
+    "bash": "PASS (5.2)",
+    "coreutils": "PASS (9.5)",
+    "grep": "PASS (3.11)",
+    "sed": "PASS (4.9)",
+    "gawk": "PASS (5.3.0)",
+    "findutils": "PASS (4.10.0)",
+    "tar": "PASS (1.35)",
+    "gzip": "PASS (1.13)",
+    "xz": "PASS (5.6.2)",
+    "bzip2": "PASS (1.0.8)",
+    "diffutils": "PASS (3.10)",
+    "patch": "PASS (2.7.6)",
+    "make": "PASS (4.4.1)",
+    "which": "PASS (2.21)",
+    "git": "PASS (2.47.1, glibc & musl)",
+    "cpython": "PASS (3.12.7, glibc)"
+  },
+  "blocked": {
+    "apk-tools": "BLOCKED (missing OpenSSL headers/libs & guest TLS net)",
+    "apt-dpkg": "BLOCKED (C++ libapt-pkg/gnutls/xxhash/zstd/net)",
+    "pacman": "BLOCKED (missing meson + libarchive/gpgme/curl/openssl)",
+    "dnf-rpm": "BLOCKED (libdnf/libsolv/librpm/sqlite/curl/openssl)",
+    "zypper-rpm": "BLOCKED (libzypp/Boost/libsolv/librpm/curl/openssl)",
+    "systemd": "BLOCKED (requires cgroups v2, udev, D-Bus)"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "phase": "34.4",
+  "edgeShellReadyMs": {
+    "debian-wasm32": { "kernelRunningMs": 3580, "shellReadyMs": 4571 },
+    "ubuntu-wasm32": { "kernelRunningMs": 1866, "shellReadyMs": 2717 },
+    "arch-wasm32": { "kernelRunningMs": 4329, "shellReadyMs": 5517 },
+    "fedora-wasm32": { "kernelRunningMs": 2392, "shellReadyMs": 3662 },
+    "opensuse-wasm32": { "kernelRunningMs": 2886, "shellReadyMs": 4332 },
+    "alpine-wasm32": { "kernelRunningMs": 2495, "shellReadyMs": 3694 }
+  },
+  "chromeShellReadyMs": {
+    "debian-wasm32": { "kernelRunningMs": 3212, "shellReadyMs": 4281 },
+    "ubuntu-wasm32": { "kernelRunningMs": 2367, "shellReadyMs": 3399 },
+    "arch-wasm32": { "kernelRunningMs": 2163, "shellReadyMs": 3231 },
+    "fedora-wasm32": { "kernelRunningMs": 1886, "shellReadyMs": 2886 },
+    "opensuse-wasm32": { "kernelRunningMs": 2724, "shellReadyMs": 3809 },
+    "alpine-wasm32": { "kernelRunningMs": 2240, "shellReadyMs": 2955 }
+  },
+  "fiveTrialRebootMs": [2556, 2966, 2904, 2151, 2583]
+}
