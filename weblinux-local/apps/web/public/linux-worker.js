@@ -1112,6 +1112,16 @@
         jit_shared.set(m.key, m.module);
       }
     },
+    jit_module_push_batch: (m) => {
+      if (jit_share && m && Array.isArray(m.items)) {
+        for (let i = 0; i < m.items.length; i++) {
+          const item = m.items[i];
+          if (item && item.key && item.module && !jit_shared.has(item.key)) {
+            jit_shared.set(item.key, item.module);
+          }
+        }
+      }
+    },
     dl_load_push: (m) => {
       if (m && m.key && m.module && !dl_shared.has(m.key)) {
         dl_shared.set(m.key, m.module);
