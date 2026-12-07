@@ -48,7 +48,20 @@ export const App: React.FC = () => {
 
   // Load distribution manifests
   useEffect(() => {
-    const distroIds: DistributionId[] = ['debian-firefox', 'ubuntu-kde-epiphany', 'arch-kde', 'opensuse-tumbleweed-kde', 'fedora-kde', 'alpine-kde', 'wasm32-linux'];
+    const distroIds: DistributionId[] = [
+      'debian-wasm32',
+      'ubuntu-wasm32',
+      'arch-wasm32',
+      'opensuse-wasm32',
+      'fedora-wasm32',
+      'alpine-wasm32',
+      'debian-firefox',
+      'ubuntu-kde-epiphany',
+      'arch-kde',
+      'opensuse-tumbleweed-kde',
+      'fedora-kde',
+      'alpine-kde',
+    ];
     Promise.allSettled(distroIds.map(id => adapter.loadManifest(id)))
       .then(results => {
         const loaded: DistributionManifest[] = [];
@@ -127,7 +140,7 @@ export const App: React.FC = () => {
   }, []);
 
   const resolveKdeDesktop = (id: DistributionId): DesktopEnvironmentId => {
-    if (id === 'wasm32-linux') return 'cli';
+    if (id === 'wasm32-linux' || id.endsWith('-wasm32')) return 'cli';
     if (id === 'ubuntu' || id === 'ubuntu-kde-epiphany') return 'ubuntu-kde';
     if (id === 'arch-kde') return 'arch-kde';
     if (id === 'opensuse-tumbleweed-kde') return 'opensuse-tumbleweed-kde';
@@ -141,8 +154,8 @@ export const App: React.FC = () => {
       const distroToBoot = overrideDistroId ?? selectedDistro;
       const targetDesktop = overrideDistroId ? resolveKdeDesktop(overrideDistroId) : selectedDesktop;
 
-      if (distroToBoot === 'wasm32-linux') {
-        setSelectedDistro('wasm32-linux');
+      if (distroToBoot === 'wasm32-linux' || distroToBoot.endsWith('-wasm32')) {
+        setSelectedDistro(distroToBoot);
         setSelectedDesktop('cli');
         setCurrentPage('wasm32');
         return;

@@ -1,0 +1,3 @@
+# Phase 34.3 — Six-Distribution Migration to Real Linux wasm32
+
+All six distributions (**Debian**, **Ubuntu**, **Arch Linux**, **Fedora**, **openSUSE Tumbleweed**, **Alpine**) now boot on the shared **Linux 6.12 `arch/wasm32`** kernel (`vmlinux.wasm`, 45,811,002 B) using **GNU Bash 5.2**, **GNU Coreutils 9.5**, `sed`, `gzip`, `tar`, `find`, and `gawk` (glibc) with **zero BusyBox** and **zero RISC-V emulation**, verified in both **Microsoft Edge** and **Google Chrome**. Package-manager binaries (`apt/dpkg`, `pacman`, `dnf/rpm`, `zypper`, `apk`), `python3`, `git`, and `systemd/openrc` are explicitly recorded as **BLOCKED** pending upstream cross-compile dependencies.

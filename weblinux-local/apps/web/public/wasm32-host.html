@@ -45,7 +45,7 @@
           lastText = text;
           post('terminal-snapshot', { text });
         }
-        if (!shellPromptSeen && (text.includes('@hwjs:~#') || text.includes('@hwjs:/#'))) {
+        if (!shellPromptSeen && (text.includes('@hwjs:~#') || text.includes('@hwjs:/#') || text.includes('root@hwjs:'))) {
           shellPromptSeen = true;
           post('shell-ready', { timestamp: Date.now() });
         }
@@ -61,10 +61,13 @@
           started = true;
           try {
             const vmlinuxBytes = new Uint8Array(msg.vmlinuxBuffer);
-            const busyboxBytes = new Uint8Array(msg.busyboxBuffer);
+            const rootfsBlob = new Uint8Array(msg.rootfsBlobBuffer);
             const info = await window.weblinuxWasm32Bootstrap({
+              distroId: msg.distroId || 'debian-wasm32',
               vmlinuxBytes,
-              busyboxBytes,
+              rootfsManifest: msg.rootfsManifest,
+              rootfsBlob,
+              cmdline: msg.cmdline || 'init=/bin/bash',
               memoryMiB: msg.memoryMiB || 512,
               vcpus: msg.vcpus || 2,
               onState: (s) => post('hwjs-state', s),
@@ -72,7 +75,7 @@
               onNotice: (line) => post('hwjs-notice', { line }),
               onPersist: (p) => post('opfs-persist', p),
             });
-            post('provider-ready', { persistedCount: info.persistedCount });
+            post('provider-ready', { persistedCount: info.persistedCount, opfsDir: info.opfsDir });
 
             const script = document.createElement('script');
             script.src = '/disk/wasm32-linux/hardware.js';

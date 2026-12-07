@@ -46,7 +46,7 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({
         {manifests.map((distro) => {
           const isSelected = selectedDistro === distro.id;
           const isValidated = distro.validationStatus === 'validated';
-          const isSelectable = isValidated || distro.id === 'ubuntu' || distro.id === 'debian-firefox' || distro.id === 'ubuntu-kde-epiphany' || distro.id === 'arch-kde' || distro.id === 'opensuse-tumbleweed-kde' || distro.id === 'fedora-kde' || distro.id === 'alpine-kde' || distro.id === 'wasm32-linux';
+          const isSelectable = isValidated || distro.id.endsWith('-wasm32') || distro.id === 'ubuntu' || distro.id === 'debian-firefox' || distro.id === 'ubuntu-kde-epiphany' || distro.id === 'arch-kde' || distro.id === 'opensuse-tumbleweed-kde' || distro.id === 'fedora-kde' || distro.id === 'alpine-kde' || distro.id === 'wasm32-linux';
 
           return (
             <div
@@ -86,7 +86,7 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({
                         : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
                     }`}
                   >
-                    {isValidated ? 'Validated' : distro.id === 'wasm32-linux' ? 'Experimental wasm32' : (distro.id === 'debian-firefox' || distro.id === 'ubuntu-kde-epiphany') ? 'KDE Plasma' : (distro.id === 'arch-kde' || distro.id === 'opensuse-tumbleweed-kde' || distro.id === 'fedora-kde' || distro.id === 'alpine-kde') ? 'Experimental KDE 6' : distro.id === 'ubuntu' ? 'Experimental CLI' : 'Experimental Port'}
+                    {isValidated ? 'Validated' : (distro.id === 'wasm32-linux' || distro.id.endsWith('-wasm32')) ? 'Experimental wasm32' : (distro.id === 'debian-firefox' || distro.id === 'ubuntu-kde-epiphany') ? 'KDE Plasma' : (distro.id === 'arch-kde' || distro.id === 'opensuse-tumbleweed-kde' || distro.id === 'fedora-kde' || distro.id === 'alpine-kde') ? 'Experimental KDE 6' : distro.id === 'ubuntu' ? 'Experimental CLI' : 'Experimental Port'}
                   </span>
                 </div>
 

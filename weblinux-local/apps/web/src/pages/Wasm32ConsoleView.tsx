@@ -56,8 +56,11 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
   const activeRunIdRef = useRef<number>(0);
   const logEndRef = useRef<HTMLDivElement | null>(null);
   const pendingBuffersRef = useRef<{
+    distroId: string;
     vmlinuxBuffer: ArrayBuffer;
-    busyboxBuffer: ArrayBuffer;
+    rootfsManifest: any;
+    rootfsBlobBuffer: ArrayBuffer;
+    cmdline: string;
     runId: number;
   } | null>(null);
 
@@ -134,23 +137,31 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
       if (!isCurrent()) return;
 
       setLifecycleState('loading-artifacts');
-      appendLog('[WebLinux] Fetching and verifying vmlinux.wasm (45.8 MB) and busybox.wasm (3.98 MB)...');
+      appendLog(`[WebLinux] Fetching and verifying vmlinux.wasm and ${manifest.id} rootfs (GNU Bash + Coreutils, BusyBox-free)...`);
       const tArt0 = performance.now();
 
       const baseUri = manifest.imageSource.baseUri.replace(/\/+$/, '');
-      const [vmRes, bbRes] = await Promise.all([
-        fetch(`${baseUri}/vmlinux.wasm`, { cache: 'force-cache' }),
-        fetch(`${baseUri}/busybox.wasm`, { cache: 'force-cache' }),
+      const [vmRes, rfManifestRes, rfBlobRes] = await Promise.all([
+        fetch('/disk/wasm32-linux/vmlinux.wasm', { cache: 'force-cache' }),
+        fetch(`${baseUri}/rootfs.json`, { cache: 'no-store' }),
+        fetch(`${baseUri}/blob`, { cache: 'force-cache' }),
       ]);
       if (!vmRes.ok) throw new Error(`Failed to fetch vmlinux.wasm (${vmRes.status})`);
-      if (!bbRes.ok) throw new Error(`Failed to fetch busybox.wasm (${bbRes.status})`);
+      if (!rfManifestRes.ok) throw new Error(`Failed to fetch ${manifest.id} rootfs.json (${rfManifestRes.status})`);
+      if (!rfBlobRes.ok) throw new Error(`Failed to fetch ${manifest.id} rootfs blob (${rfBlobRes.status})`);
 
-      const [vmlinuxBuffer, busyboxBuffer] = await Promise.all([vmRes.arrayBuffer(), bbRes.arrayBuffer()]);
+      const [vmlinuxBuffer, rootfsManifest, rootfsBlobBuffer] = await Promise.all([
+        vmRes.arrayBuffer(),
+        rfManifestRes.json(),
+        rfBlobRes.arrayBuffer(),
+      ]);
       if (!isCurrent()) return;
 
-      const vmlinuxBytes = new Uint8Array(vmlinuxBuffer);
-      const busyboxBytes = new Uint8Array(busyboxBuffer);
+      if (rootfsManifest.hasBusyBox === true) {
+        throw new Error(`Security/Migration refusal: ${manifest.id} rootfs declares BusyBox.`);
+      }
 
+      const vmlinuxBytes = new Uint8Array(vmlinuxBuffer);
       const loadedKernel = await machine.verifyKernel(vmlinuxBytes, {
         abiVersion: 'wasm32-hwjs-linux-6.12',
         expectedSha256: manifest.integrity.kernelSha256,
@@ -158,36 +169,37 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
       });
 
       const router = new ExecutionRouter();
-      const routeDecision = await router.route(
-        {
-          schemaVersion: 1,
-          appId: 'wasm32-busybox',
-          binaryFormat: 'wasm32-hwjs-linux',
-          isa: 'wasm32',
-          abi: 'wasm32-hwjs-linux',
-          sha256: manifest.integrity.initrdSha256 || '0'.repeat(64),
-          preferredTarget: 'wasm32-hwjs',
-          fallbackTarget: 'wasm32-hwjs',
-        },
-        busyboxBytes
-      );
-      if (!routeDecision.integrityVerified) {
-        throw new Error(routeDecision.fallbackReason || 'BusyBox SHA-256 verification failed');
-      }
-      if (!WebAssembly.validate(busyboxBytes)) {
-        throw new Error('busybox.wasm failed WebAssembly.validate()');
+      const routeDecision = await router.route({
+        schemaVersion: 1,
+        appId: manifest.id,
+        binaryFormat: 'wasm32-hwjs-linux',
+        isa: 'wasm32',
+        abi: 'wasm32-hwjs-linux',
+        sha256: manifest.integrity.kernelSha256 || '0'.repeat(64),
+        preferredTarget: 'wasm32-hwjs',
+        fallbackTarget: 'wasm32-hwjs',
+      });
+      if (routeDecision.selectedTarget !== 'wasm32-hwjs') {
+        throw new Error(`Unexpected execution target: ${routeDecision.selectedTarget}`);
       }
 
       const artifactMs = Number((performance.now() - tArt0).toFixed(1));
       setBootMetrics((m) => ({ ...m, artifactMs }));
       appendLog(
-        `[WebLinux] Verified vmlinux.wasm (${loadedKernel.sizeBytes} B, sha256:${loadedKernel.sha256.slice(0, 12)}) & busybox.wasm in ${artifactMs} ms.`
+        `[WebLinux] Verified vmlinux.wasm (${loadedKernel.sizeBytes} B) & ${manifest.id} rootfs (${rootfsBlobBuffer.byteLength} B, ${rootfsManifest.libc}) via ${routeDecision.selectedTarget} in ${artifactMs} ms.`
       );
 
       if (!isCurrent()) return;
       setLifecycleState('initializing-runtime');
-      appendLog('[WebLinux] Initializing HardwareJS runtime host & OPFS persistence layer...');
-      pendingBuffersRef.current = { vmlinuxBuffer, busyboxBuffer, runId };
+      appendLog(`[WebLinux] Initializing HardwareJS runtime host & OPFS store (weblinux-wasm32-fs-${manifest.id})...`);
+      pendingBuffersRef.current = {
+        distroId: manifest.id,
+        vmlinuxBuffer,
+        rootfsManifest,
+        rootfsBlobBuffer,
+        cmdline: 'init=/bin/bash',
+        runId,
+      };
       setIframeKey((k) => k + 1);
       setIframeActive(true);
     } catch (err: any) {
@@ -211,8 +223,11 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
         iframeRef.current?.contentWindow?.postMessage(
           {
             type: 'weblinux-wasm32-boot',
+            distroId: pending.distroId,
             vmlinuxBuffer: pending.vmlinuxBuffer,
-            busyboxBuffer: pending.busyboxBuffer,
+            rootfsManifest: pending.rootfsManifest,
+            rootfsBlobBuffer: pending.rootfsBlobBuffer,
+            cmdline: pending.cmdline,
             memoryMiB: manifest.runtimeRequirements.minMemoryMB || 512,
             vcpus: Math.min(manifest.runtimeRequirements.minCores || 2, navigator.hardwareConcurrency || 2),
           },
@@ -231,7 +246,7 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
           const kernelRunningMs = Number((performance.now() - bootStartRef.current).toFixed(1));
           setBootMetrics((m) => ({ ...m, kernelRunningMs }));
           setLifecycleState((prev) => (prev === 'shell-ready' ? prev : 'kernel-running'));
-          appendLog(`[Kernel] Linux 6.12 wasm32 running (${kernelRunningMs} ms). Starting BusyBox init...`);
+          appendLog(`[Kernel] Linux 6.12 wasm32 running (${kernelRunningMs} ms). Starting ${manifest.id} GNU Bash init...`);
         } else if (phase === 'halted') {
           setLifecycleState('stopped');
           appendLog('[Kernel] Machine halted.');
@@ -240,7 +255,7 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
         const shellReadyMs = Number((performance.now() - bootStartRef.current).toFixed(1));
         setBootMetrics((m) => ({ ...m, shellReadyMs }));
         setLifecycleState('shell-ready');
-        appendLog(`[Userspace] BusyBox 1.37.0 ash shell ready (@hwjs:~#) in ${shellReadyMs} ms.`);
+        appendLog(`[Userspace] ${manifest.id} GNU Bash 5.2 shell ready in ${shellReadyMs} ms.`);
       } else if (data.type === 'hwjs-fatal') {
         const line = data.payload?.line || 'Unknown HardwareJS fatal error';
         setErrorMsg(line);
@@ -369,7 +384,8 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
             </div>
             <div className="text-[11px] font-mono text-slate-400 break-all">
               <div>Kernel: {manifest.kernelCompatibility}</div>
-              <div>Userspace: BusyBox 1.37.0 (musl 1.2.5)</div>
+              <div>Userspace: GNU Bash 5.2 + Coreutils 9.5</div>
+              <div>Package Mgr: {manifest.packageManager}</div>
               <div>SHA: {manifest.integrity.kernelSha256?.slice(0, 16)}...</div>
             </div>
           </div>

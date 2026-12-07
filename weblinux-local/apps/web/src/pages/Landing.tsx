@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Play, Rocket, Zap, Layers, Shield, Cloud } from 'lucide-react';
 import { DistributionManifest } from '../../../../runtime/types';
 import { getDistroBranding } from '../utils/distroBranding';
@@ -18,24 +18,32 @@ const FEATURE_PILLS = [
   { icon: Cloud, label: 'Runs in the Browser' },
 ];
 
+const WASM32_IDS = [
+  'debian-wasm32',
+  'ubuntu-wasm32',
+  'arch-wasm32',
+  'opensuse-wasm32',
+  'fedora-wasm32',
+  'alpine-wasm32',
+];
+
+const LEGACY_RISCV_IDS = [
+  'debian-firefox',
+  'ubuntu-kde-epiphany',
+  'arch-kde',
+  'opensuse-tumbleweed-kde',
+  'fedora-kde',
+  'alpine-kde',
+];
+
 export const Landing: React.FC<LandingProps> = ({
   onNavigate,
   onSelectDistro,
   manifests,
 }) => {
-  const launchableDistros = manifests.filter((distro) =>
-    distro.validationStatus === 'validated' ||
-    [
-      'debian-firefox',
-      'ubuntu-kde-epiphany',
-      'arch-kde',
-      'opensuse-tumbleweed-kde',
-      'fedora-kde',
-      'alpine-kde',
-      'ubuntu',
-      'wasm32-linux',
-    ].includes(distro.id)
-  );
+  const [archMode, setArchMode] = useState<'wasm32' | 'riscv64'>('wasm32');
+  const targetIds = archMode === 'wasm32' ? WASM32_IDS : LEGACY_RISCV_IDS;
+  const launchableDistros = manifests.filter((distro) => targetIds.includes(distro.id));
 
   return (
     <div className="relative flex-1 min-h-0 h-full w-full flex flex-col overflow-hidden bg-[#050612]">
@@ -83,6 +91,34 @@ export const Landing: React.FC<LandingProps> = ({
                 No installation. No setup. Just launch and use.
               </p>
             </div>
+          </div>
+
+          {/* Architecture Selector */}
+          <div className="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              data-testid="arch-mode-wasm32"
+              onClick={() => setArchMode('wasm32')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                archMode === 'wasm32'
+                  ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60 shadow-[0_0_16px_rgba(34,211,238,0.25)]'
+                  : 'bg-white/[0.05] text-slate-400 border-white/10 hover:text-white'
+              }`}
+            >
+              Linux 6.12 (wasm32 Native)
+            </button>
+            <button
+              type="button"
+              data-testid="arch-mode-riscv64"
+              onClick={() => setArchMode('riscv64')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                archMode === 'riscv64'
+                  ? 'bg-purple-500/20 text-purple-200 border-purple-400/60 shadow-[0_0_16px_rgba(168,85,247,0.25)]'
+                  : 'bg-white/[0.05] text-slate-400 border-white/10 hover:text-white'
+              }`}
+            >
+              Legacy RISC-V (KDE Plasma)
+            </button>
           </div>
 
           {/* 3x2 Distribution Cards */}
