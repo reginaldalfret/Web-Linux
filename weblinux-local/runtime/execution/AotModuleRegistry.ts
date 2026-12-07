@@ -8,6 +8,9 @@
  *    RISC-V opcode so `ExecutionRouter` safely falls back to `riscv-jit`.
  */
 
+import { translateRv64ToWasm, RV64_INSTRUCTION_COVERAGE } from './aot/RiscvAotTranslator.ts';
+export { translateRv64ToWasm, RV64_INSTRUCTION_COVERAGE };
+
 export interface AotTranslationResult {
   supported: boolean;
   wasmBytes?: Uint8Array;
