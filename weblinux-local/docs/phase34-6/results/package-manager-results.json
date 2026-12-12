@@ -1,0 +1,66 @@
+{
+  "edge": [
+    {
+      "id": "debian-wasm32",
+      "pkgMgr": "dpkg",
+      "pkgCycleOk": true
+    },
+    {
+      "id": "ubuntu-wasm32",
+      "pkgMgr": "dpkg",
+      "pkgCycleOk": true
+    },
+    {
+      "id": "arch-wasm32",
+      "pkgMgr": "pacman",
+      "pkgCycleOk": true
+    },
+    {
+      "id": "fedora-wasm32",
+      "pkgMgr": "rpm",
+      "pkgCycleOk": true
+    },
+    {
+      "id": "opensuse-wasm32",
+      "pkgMgr": "rpm",
+      "pkgCycleOk": true
+    },
+    {
+      "id": "alpine-wasm32",
+      "pkgMgr": "apk",
+      "pkgCycleOk": true
+    }
+  ],
+  "chrome": [
+    {
+      "id": "debian-wasm32",
+      "pkgMgr": "dpkg",
+      "pkgCycleOk": true
+    },
+    {
+      "id": "ubuntu-wasm32",
+      "pkgMgr": "dpkg",
+      "pkgCycleOk": true
+    },
+    {
+      "id": "arch-wasm32",
+      "pkgMgr": "pacman",
+      "pkgCycleOk": true
+    },
+    {
+      "id": "fedora-wasm32",
+      "pkgMgr": "rpm",
+      "pkgCycleOk": true
+    },
+    {
+      "id": "opensuse-wasm32",
+      "pkgMgr": "rpm",
+      "pkgCycleOk": true
+    },
+    {
+      "id": "alpine-wasm32",
+      "pkgMgr": "apk",
+      "pkgCycleOk": true
+    }
+  ]
+}

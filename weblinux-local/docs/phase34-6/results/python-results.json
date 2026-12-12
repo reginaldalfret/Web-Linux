@@ -1,0 +1,54 @@
+{
+  "edge": [
+    {
+      "id": "debian-wasm32",
+      "python3127": true
+    },
+    {
+      "id": "ubuntu-wasm32",
+      "python3127": true
+    },
+    {
+      "id": "arch-wasm32",
+      "python3127": true
+    },
+    {
+      "id": "fedora-wasm32",
+      "python3127": true
+    },
+    {
+      "id": "opensuse-wasm32",
+      "python3127": true
+    },
+    {
+      "id": "alpine-wasm32",
+      "python3127": true
+    }
+  ],
+  "chrome": [
+    {
+      "id": "debian-wasm32",
+      "python3127": true
+    },
+    {
+      "id": "ubuntu-wasm32",
+      "python3127": true
+    },
+    {
+      "id": "arch-wasm32",
+      "python3127": true
+    },
+    {
+      "id": "fedora-wasm32",
+      "python3127": true
+    },
+    {
+      "id": "opensuse-wasm32",
+      "python3127": true
+    },
+    {
+      "id": "alpine-wasm32",
+      "python3127": true
+    }
+  ]
+}

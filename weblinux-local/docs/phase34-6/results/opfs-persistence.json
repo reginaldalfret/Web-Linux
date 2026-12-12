@@ -1,0 +1,12 @@
+{
+  "timestamp": "2026-12-12T09:19:52.860Z",
+  "stopStartVerified": [
+    "debian-wasm32",
+    "alpine-wasm32"
+  ],
+  "browserReloadVerified": [
+    "debian-wasm32"
+  ],
+  "disposableCacheClearPreservedUserData": true,
+  "tenCycleStabilityOk": true
+}

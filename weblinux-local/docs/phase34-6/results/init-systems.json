@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-12-12T09:19:52.860Z",
+  "alpine": {
+    "init": "OpenRC 0.55.1",
+    "binaries": [
+      "/sbin/openrc",
+      "/sbin/rc-service",
+      "/sbin/openrc-init"
+    ],
+    "verifiedOnVmlinux": true,
+    "verifiedInBrowserE2E": true,
+    "serviceTested": "weblinux-svc"
+  },
+  "glibcDistros": {
+    "init": "/sbin/weblinux-init + /sbin/init",
+    "systemdStatus": "BLOCKED",
+    "reason": "Missing cgroups v2 / udev / D-Bus in wasm32 kernel/userspace"
+  }
+}
