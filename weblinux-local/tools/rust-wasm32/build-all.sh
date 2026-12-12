@@ -13,17 +13,27 @@ WS="$REPO/tools/rust-wasm32/workspace"
 # Build in /root/brintos-build/p347-ws-target (persistent Linux FS, fast incremental IO)
 export CARGO_TARGET_DIR="/root/brintos-build/p347-ws-target"
 
+WITH_TESTS=0
+if [[ "${1:-}" == "--with-tests" ]]; then
+  WITH_TESTS=1
+fi
+
 NOSTD_PKGS=(-p rust-wasm32-smoke -p rust-alloc-test -p weblinux-rust-lib)
-STD_PKGS=(-p weblinux-rust-std-test -p weblinux-info -p weblinux-verify -p weblinux-fs-check -p weblinux-package-audit -p weblinux-rust-bench)
+STD_PKGS=(-p weblinux-verify)
+if [[ "$WITH_TESTS" -eq 1 ]]; then
+  STD_PKGS+=(-p weblinux-rust-std-test -p weblinux-info -p weblinux-fs-check -p weblinux-package-audit -p weblinux-rust-bench)
+fi
 
 cd "$WS"
 
 for LIBC in musl gnu; do
   TARGET_JSON="$REPO/tools/rust-wasm32/targets/wasm32-hwjs-linux-${LIBC}.json"
   TRIPLE="wasm32-hwjs-linux-${LIBC}"
-  echo "=== [1/4] Building no_std + staticlib crates for $TRIPLE ==="
-  cargo +nightly-2026-05-25 build -j 2 --release --target "$TARGET_JSON" \
-    -Z json-target-spec -Z build-std=core,alloc "${NOSTD_PKGS[@]}"
+  if [[ "$WITH_TESTS" -eq 1 ]]; then
+    echo "=== [1/4] Building no_std + staticlib test crates for $TRIPLE ==="
+    cargo +nightly-2026-05-25 build -j 2 --release --target "$TARGET_JSON" \
+      -Z json-target-spec -Z build-std=core,alloc "${NOSTD_PKGS[@]}"
+  fi
 
   echo "=== [2/4] Building std crates for $TRIPLE ==="
   cargo +nightly-2026-05-25 build -j 2 --release --target "$TARGET_JSON" \
@@ -34,9 +44,19 @@ for LIBC in musl gnu; do
   mkdir -p "$STAGE/usr/bin" "$STAGE/usr/lib"
 
   REL="$CARGO_TARGET_DIR/$TRIPLE/release"
-  for bin in rust-wasm32-smoke rust-alloc-test weblinux-rust-std-test weblinux-info weblinux-verify weblinux-fs-check weblinux-package-audit weblinux-rust-bench; do
-    cp "$REL/$bin" "$STAGE/usr/bin/$bin"
-    chmod 755 "$STAGE/usr/bin/$bin"
+  cp "$REL/weblinux-verify" "$STAGE/usr/bin/weblinux-verify"
+  chmod 755 "$STAGE/usr/bin/weblinux-verify"
+
+  if [[ "$WITH_TESTS" -eq 0 ]]; then
+    continue
+  fi
+
+  TEST_STAGE="/mnt/d/weblinux-disks/p347-staging-tests/${LIBC}"
+  rm -rf "$TEST_STAGE"
+  mkdir -p "$TEST_STAGE/usr/bin" "$TEST_STAGE/usr/lib"
+  for bin in rust-wasm32-smoke rust-alloc-test weblinux-rust-std-test weblinux-info weblinux-fs-check weblinux-package-audit weblinux-rust-bench; do
+    cp "$REL/$bin" "$TEST_STAGE/usr/bin/$bin"
+    chmod 755 "$TEST_STAGE/usr/bin/$bin"
   done
 
   echo "=== [3/4] Building C bench + bidirectional FFI for $TRIPLE ==="

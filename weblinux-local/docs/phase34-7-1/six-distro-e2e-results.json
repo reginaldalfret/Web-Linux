@@ -1,0 +1,75 @@
+{
+  "timestamp": "2026-12-12T12:15:47.577Z",
+  "edge": {
+    "browser": "msedge",
+    "pageErrors": [],
+    "results": [
+      {
+        "distro": "debian-wasm32",
+        "shellReadyMs": 3825,
+        "passed": true
+      },
+      {
+        "distro": "ubuntu-wasm32",
+        "shellReadyMs": 3458,
+        "passed": true
+      },
+      {
+        "distro": "arch-wasm32",
+        "shellReadyMs": 3059,
+        "passed": true
+      },
+      {
+        "distro": "opensuse-wasm32",
+        "shellReadyMs": 2568,
+        "passed": true
+      },
+      {
+        "distro": "fedora-wasm32",
+        "shellReadyMs": 2805,
+        "passed": true
+      },
+      {
+        "distro": "alpine-wasm32",
+        "shellReadyMs": 2212,
+        "passed": true
+      }
+    ]
+  },
+  "chrome": {
+    "browser": "chrome",
+    "pageErrors": [],
+    "results": [
+      {
+        "distro": "debian-wasm32",
+        "shellReadyMs": 3063,
+        "passed": true
+      },
+      {
+        "distro": "ubuntu-wasm32",
+        "shellReadyMs": 2498,
+        "passed": true
+      },
+      {
+        "distro": "arch-wasm32",
+        "shellReadyMs": 2307,
+        "passed": true
+      },
+      {
+        "distro": "opensuse-wasm32",
+        "shellReadyMs": 2517,
+        "passed": true
+      },
+      {
+        "distro": "fedora-wasm32",
+        "shellReadyMs": 2427,
+        "passed": true
+      },
+      {
+        "distro": "alpine-wasm32",
+        "shellReadyMs": 2411,
+        "passed": true
+      }
+    ]
+  }
+}

@@ -16,16 +16,7 @@ const DISTROS = [
   'alpine-wasm32',
 ];
 const RUST_BINS = [
-  '/usr/bin/rust-wasm32-smoke',
-  '/usr/bin/rust-alloc-test',
-  '/usr/bin/weblinux-rust-std-test',
-  '/usr/bin/weblinux-info',
   '/usr/bin/weblinux-verify',
-  '/usr/bin/weblinux-fs-check',
-  '/usr/bin/weblinux-package-audit',
-  '/usr/bin/weblinux-rust-bench',
-  '/usr/bin/weblinux-c-bench',
-  '/usr/bin/weblinux-c-calls-rust',
 ];
 
 test('Phase 34.7.1: custom GNU and musl Rust target JSONs and linker driver exist', () => {
@@ -52,45 +43,19 @@ test('Phase 34.7.2: all 6 repacked rootfses include Rust executables, stay BusyB
     for (const bin of RUST_BINS) {
       assert.ok(paths.has(bin), `${id} missing ${bin}`);
     }
-    if (id === 'alpine-wasm32') {
-      assert.ok(!paths.has('/usr/lib/libweblinux_c.so'), 'musl Alpine must not receive glibc libweblinux_c.so');
-    } else {
-      assert.ok(paths.has('/usr/lib/libweblinux_c.so'), `${id} missing glibc /usr/lib/libweblinux_c.so`);
-    }
+    assert.ok(!paths.has('/usr/lib/libweblinux_c.so'), `${id} should not ship test-only libweblinux_c.so`);
   }
 });
 
-test('Phase 34.7.3: SharedArtifactCache enforces glibc/musl isolation for Rust artifacts', async () => {
+test('Phase 34.7.3: SharedArtifactCache enforces glibc/musl isolation for retained Rust utilities', async () => {
   const cache = new AdaptiveCacheManager(8);
   const shared = new SharedArtifactCache(cache);
   const bytes = new TextEncoder().encode('wasm-rust-artifact-payload');
   const buf = await crypto.subtle.digest('SHA-256', bytes);
   const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 
-  const gnuKey = shared.makeRustArtifactKey({
-    artifactName: 'weblinux-info',
-    kind: 'executable',
-    rustVersion: '1.98.0-nightly-2026-05-25',
-    llvmVersion: '22.1.6',
-    targetSpecHash: 'abcd1234',
-    libc: 'glibc',
-    abiVersion: 'wasm32-hwjs-linux-6.12',
-    coroutinizeRev: 'c6b2097',
-    optLevel: 's',
-    sha256: hex,
-  });
-  const muslKey = shared.makeRustArtifactKey({
-    artifactName: 'weblinux-info',
-    kind: 'executable',
-    rustVersion: '1.98.0-nightly-2026-05-25',
-    llvmVersion: '22.1.6',
-    targetSpecHash: 'efgh5678',
-    libc: 'musl',
-    abiVersion: 'wasm32-hwjs-linux-6.12',
-    coroutinizeRev: 'c6b2097',
-    optLevel: 's',
-    sha256: hex,
-  });
+  const gnuKey = shared.makeLibcBinaryKey('weblinux-verify', hex, 'glibc');
+  const muslKey = shared.makeLibcBinaryKey('weblinux-verify', hex, 'musl');
 
   assert.equal(await shared.putSharedArtifact(gnuKey, bytes), true);
   assert.notEqual(await shared.getSharedArtifact(gnuKey), null);
