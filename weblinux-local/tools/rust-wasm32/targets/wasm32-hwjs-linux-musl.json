@@ -1,0 +1,33 @@
+{
+  "arch": "wasm32",
+  "binary-format": "wasm",
+  "crt-static-respected": true,
+  "data-layout": "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-i128:128-n32:64-S128-ni:1:10:20",
+  "dll-prefix": "lib",
+  "dll-suffix": ".so",
+  "dynamic-linking": true,
+  "eh-frame-header": false,
+  "emit-debug-gdb-scripts": false,
+  "env": "musl",
+  "exe-suffix": "",
+  "generate-arange-section": false,
+  "has-thread-local": true,
+  "is-like-wasm": true,
+  "linker": "brint-rust-ld-musl",
+  "linker-flavor": "gcc",
+  "linker-is-gnu": true,
+  "lld-flavor": "wasm",
+  "llvm-target": "wasm32-unknown-linux-musl",
+  "max-atomic-width": 64,
+  "os": "linux",
+  "vendor": "hwjs",
+  "panic-strategy": "abort",
+  "relocation-model": "static",
+  "singlethread": true,
+  "target-family": [
+    "unix",
+    "wasm"
+  ],
+  "target-pointer-width": 32,
+  "tls-model": "local-exec"
+}

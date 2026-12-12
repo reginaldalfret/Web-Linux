@@ -18,6 +18,19 @@ export interface PackageArchiveKey {
   sha256: string;
 }
 
+export interface RustArtifactKey {
+  artifactName: string;
+  kind: 'std-archive' | 'executable' | 'shared-lib' | 'crate-archive';
+  rustVersion: string;
+  llvmVersion: string;
+  targetSpecHash: string;
+  libc: 'glibc' | 'musl';
+  abiVersion: string;
+  coroutinizeRev: string;
+  optLevel: string;
+  sha256: string;
+}
+
 export class SharedArtifactCache {
   private readonly cache: AdaptiveCacheManager;
   private readonly sharedBytesDeduplicated = new Map<string, number>();
@@ -66,6 +79,16 @@ export class SharedArtifactCache {
       architecture: pkg.architecture,
       abiVersion: pkg.abiVersion,
       libc: pkg.libc,
+    };
+  }
+
+  public makeRustArtifactKey(art: RustArtifactKey): CacheKey {
+    return {
+      namespace: `rust-${art.kind}-${art.artifactName}-r${art.rustVersion}-llvm${art.llvmVersion}-t${art.targetSpecHash.slice(0, 8)}-c${art.coroutinizeRev.slice(0, 7)}-O${art.optLevel}`,
+      artifactHash: art.sha256.toLowerCase(),
+      architecture: 'wasm32',
+      abiVersion: art.abiVersion,
+      libc: art.libc,
     };
   }
 

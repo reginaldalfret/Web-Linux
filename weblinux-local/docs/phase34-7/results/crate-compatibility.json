@@ -1,0 +1,11 @@
+{
+  "timestamp": "2026-12-12T11:28:16.700Z",
+  "verified": {
+    "no_std": "PASS (core)",
+    "alloc": "PASS (alloc + GlobalAlloc)",
+    "std": "PASS (std::env, std::fs, std::io, std::time, std::collections, std::process)",
+    "libc": "PASS (libc 0.2.185 patched for wasm32-hwjs-linux-{gnu,musl})",
+    "ffi": "PASS (extern \"C\", dlopen/dlsym, staticlib)",
+    "threading_networking": "LIMITED (singlethread wasm32 runtime; network disabled by default)"
+  }
+}

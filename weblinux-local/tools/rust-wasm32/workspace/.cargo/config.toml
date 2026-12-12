@@ -1,0 +1,6 @@
+[unstable]
+build-std = ["std", "panic_abort"]
+json-target-spec = true
+
+[build]
+rustflags = ["-C", "linker-plugin-lto"]

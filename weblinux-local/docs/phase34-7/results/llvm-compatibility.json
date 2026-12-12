@@ -1,0 +1,7 @@
+{
+  "timestamp": "2026-12-12T11:28:16.700Z",
+  "rustcLlvm": "22.1.6",
+  "brintiumLlvm": "22.0.0git",
+  "irPipeline": "rustc -C linker-plugin-lto -> LLVM IR bitcode -> brintld llvm-link -> HwjsCoroutinize.so -> wasm-ld",
+  "bitcodeCompatible": true
+}

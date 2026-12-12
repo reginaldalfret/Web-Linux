@@ -1,0 +1,11 @@
+{
+  "timestamp": "2026-12-12T11:28:16.700Z",
+  "pass": "HwjsCoroutinize.so",
+  "preemptVerdict": "whole-program",
+  "openFns": 0,
+  "openBackEdges": 0,
+  "recursiveCoroutinesVerified": [
+    "rust-alloc-test (fib12=144)",
+    "weblinux-rust-std-test (fib14=377)"
+  ]
+}
