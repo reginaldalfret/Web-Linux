@@ -1,0 +1,101 @@
+{
+  "edge": {
+    "browser": "msedge",
+    "distroResults": [
+      {
+        "id": "debian-wasm32",
+        "kernelRunningMs": 2653,
+        "shellReadyMs": 3469,
+        "cachePanel": "Adaptive Cache\n0% hit (0/2)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 0 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "ubuntu-wasm32",
+        "kernelRunningMs": 1389,
+        "shellReadyMs": 2041,
+        "cachePanel": "Adaptive Cache\n40% hit (2/5)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 2 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "arch-wasm32",
+        "kernelRunningMs": 1120,
+        "shellReadyMs": 1753,
+        "cachePanel": "Adaptive Cache\n50% hit (4/8)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 4 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "fedora-wasm32",
+        "kernelRunningMs": 1191,
+        "shellReadyMs": 1840,
+        "cachePanel": "Adaptive Cache\n54.55% hit (6/11)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 6 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "opensuse-wasm32",
+        "kernelRunningMs": 1156,
+        "shellReadyMs": 1756,
+        "cachePanel": "Adaptive Cache\n57.14% hit (8/14)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 8 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "alpine-wasm32",
+        "kernelRunningMs": 786,
+        "shellReadyMs": 1307,
+        "cachePanel": "Adaptive Cache\n58.82% hit (10/17)\nRAM: 255.1 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 8 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      }
+    ],
+    "disposableClearPreservedUserData": true,
+    "stabilityCyclesMs": [
+      1450,
+      1100,
+      1254,
+      1100,
+      1234,
+      1199,
+      1083,
+      1099,
+      1099,
+      1100
+    ],
+    "errors": []
+  },
+  "chrome": {
+    "browser": "chrome",
+    "distroResults": [
+      {
+        "id": "debian-wasm32",
+        "kernelRunningMs": 2471,
+        "shellReadyMs": 3221,
+        "cachePanel": "Adaptive Cache\n0% hit (0/2)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 0 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "ubuntu-wasm32",
+        "kernelRunningMs": 1181,
+        "shellReadyMs": 1715,
+        "cachePanel": "Adaptive Cache\n40% hit (2/5)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 2 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "arch-wasm32",
+        "kernelRunningMs": 1141,
+        "shellReadyMs": 1774,
+        "cachePanel": "Adaptive Cache\n50% hit (4/8)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 4 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "fedora-wasm32",
+        "kernelRunningMs": 1046,
+        "shellReadyMs": 1696,
+        "cachePanel": "Adaptive Cache\n54.55% hit (6/11)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 6 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "opensuse-wasm32",
+        "kernelRunningMs": 1135,
+        "shellReadyMs": 1651,
+        "cachePanel": "Adaptive Cache\n57.14% hit (8/14)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 8 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "alpine-wasm32",
+        "kernelRunningMs": 698,
+        "shellReadyMs": 1132,
+        "cachePanel": "Adaptive Cache\n58.82% hit (10/17)\nRAM: 255.1 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 8 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      }
+    ],
+    "disposableClearPreservedUserData": false,
+    "stabilityCyclesMs": [],
+    "errors": []
+  }
+}

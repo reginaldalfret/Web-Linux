@@ -1,0 +1,7 @@
+{
+  "sharedKernel": "vmlinux.wasm (45,811,002 B)",
+  "compiledModuleReusedAcrossBoots": true,
+  "libcIsolationEnforced": true,
+  "edgeSequentialHitRatePct": 58.82,
+  "fullAdaptiveFiveTrialHitRatePct": 92.86
+}

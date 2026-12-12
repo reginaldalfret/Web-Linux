@@ -11,10 +11,20 @@ import {
   HardDrive,
   ArrowLeft,
   AlertTriangle,
+  Database,
+  Trash2,
 } from 'lucide-react';
 import { DistributionManifest, Wasm32LifecycleState } from '../../../../runtime/types';
 import { WasmLinuxMachine } from '../../../../runtime/wasmLinux/WasmLinuxMachine';
 import { ExecutionRouter } from '../../../../runtime/execution/ExecutionRouter';
+import {
+  AdaptiveCacheManager,
+  selectAdaptiveBudgetMB,
+  sha256Hex,
+} from '../../../../runtime/cache/AdaptiveCacheManager';
+import type { CacheKey, CacheStats } from '../../../../runtime/cache/AdaptiveCacheManager';
+import { OpfsArtifactCache } from '../../../../runtime/cache/OpfsArtifactCache';
+import { SharedArtifactCache } from '../../../../runtime/cache/SharedArtifactCache';
 import { AuroraBackdrop } from '../components/AuroraBackdrop';
 
 interface Wasm32ConsoleViewProps {
@@ -45,6 +55,8 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
   const [iframeActive, setIframeActive] = useState<boolean>(false);
   const [persistedFiles, setPersistedFiles] = useState<number>(0);
   const [opfsStatus, setOpfsStatus] = useState<string>('Checking OPFS...');
+  const [cacheStats, setCacheStats] = useState<CacheStats>(() => AdaptiveCacheManager.getInstance().getStats());
+  const [confirmClearCache, setConfirmClearCache] = useState<boolean>(false);
   const [bootMetrics, setBootMetrics] = useState<{
     artifactMs?: number;
     kernelRunningMs?: number;
@@ -54,6 +66,7 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const bootStartRef = useRef<number>(0);
   const activeRunIdRef = useRef<number>(0);
+  const retainedKeysRef = useRef<CacheKey[]>([]);
   const logEndRef = useRef<HTMLDivElement | null>(null);
   const pendingBuffersRef = useRef<{
     distroId: string;
@@ -72,9 +85,19 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
     logEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
   }, [logs]);
 
+  const releaseRetainedCacheEntries = useCallback(() => {
+    const cache = AdaptiveCacheManager.getInstance();
+    for (const k of retainedKeysRef.current) {
+      cache.release(k);
+    }
+    retainedKeysRef.current = [];
+    setCacheStats(cache.getStats());
+  }, []);
+
   const stopGuest = useCallback(async () => {
     activeRunIdRef.current += 1;
     pendingBuffersRef.current = null;
+    releaseRetainedCacheEntries();
 
     if (iframeActive && iframeRef.current?.contentWindow) {
       setLifecycleState('stopping');
@@ -140,33 +163,99 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
       appendLog(`[WebLinux] Fetching and verifying vmlinux.wasm and ${manifest.id} rootfs (GNU Bash + Coreutils, BusyBox-free)...`);
       const tArt0 = performance.now();
 
-      const baseUri = manifest.imageSource.baseUri.replace(/\/+$/, '');
-      const [vmRes, rfManifestRes, rfBlobRes] = await Promise.all([
-        fetch('/disk/wasm32-linux/vmlinux.wasm', { cache: 'force-cache' }),
-        fetch(`${baseUri}/rootfs.json`, { cache: 'no-store' }),
-        fetch(`${baseUri}/blob`, { cache: 'force-cache' }),
-      ]);
-      if (!vmRes.ok) throw new Error(`Failed to fetch vmlinux.wasm (${vmRes.status})`);
-      if (!rfManifestRes.ok) throw new Error(`Failed to fetch ${manifest.id} rootfs.json (${rfManifestRes.status})`);
-      if (!rfBlobRes.ok) throw new Error(`Failed to fetch ${manifest.id} rootfs blob (${rfBlobRes.status})`);
+      const cache = AdaptiveCacheManager.getInstance();
+      const opfsBackend = new OpfsArtifactCache(() => cache.recordCorruption());
+      cache.attachOpfsBackend(opfsBackend);
+      void opfsBackend.recoverIncompleteWrites();
 
-      const [vmlinuxBuffer, rootfsManifest, rootfsBlobBuffer] = await Promise.all([
-        vmRes.arrayBuffer(),
-        rfManifestRes.json(),
-        rfBlobRes.arrayBuffer(),
+      const overrideCfg = (window as any).__WEBLINUX_CACHE_CONFIG__ as
+        | { ramEnabled?: boolean; opfsEnabled?: boolean; ramBudgetMB?: number; fetchCache?: RequestCache }
+        | undefined;
+      if (overrideCfg) {
+        cache.configure({
+          ramEnabled: overrideCfg.ramEnabled,
+          opfsEnabled: overrideCfg.opfsEnabled,
+          ramBudgetMB: overrideCfg.ramBudgetMB,
+        });
+      } else if (cache.getStats().entryCount === 0 && cache.getStats().cacheHits === 0 && cache.getStats().cacheMisses === 0) {
+        const adaptive = selectAdaptiveBudgetMB();
+        cache.setBudgetMB(adaptive.budgetMB);
+      }
+
+      const fetchMode: RequestCache = overrideCfg?.fetchCache ?? 'force-cache';
+      const sharedCache = new SharedArtifactCache(cache);
+      const kernelSha = (manifest.integrity.kernelSha256 || '').toLowerCase();
+      const kernelKey = sharedCache.makeKernelKey(kernelSha || 'vmlinux-wasm32');
+
+      const baseUri = manifest.imageSource.baseUri.replace(/\/+$/, '');
+      const [vmlinuxBytes, rfManifestRes] = await Promise.all([
+        cache.coalesce(`fetch:kernel:${kernelSha}`, async () => {
+          if (kernelSha) {
+            const cachedKernel = await sharedCache.getSharedArtifact(kernelKey);
+            if (cachedKernel) return cachedKernel;
+          }
+          const res = await fetch('/disk/wasm32-linux/vmlinux.wasm', { cache: fetchMode });
+          if (!res.ok) throw new Error(`Failed to fetch vmlinux.wasm (${res.status})`);
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          const actualSha = kernelSha || (await sha256Hex(bytes));
+          await sharedCache.putSharedArtifact(sharedCache.makeKernelKey(actualSha), bytes, true);
+          return bytes;
+        }),
+        fetch(`${baseUri}/rootfs.json`, { cache: 'no-store' }),
       ]);
+      if (!rfManifestRes.ok) throw new Error(`Failed to fetch ${manifest.id} rootfs.json (${rfManifestRes.status})`);
+      const rootfsManifest = await rfManifestRes.json();
+
+      const rootfsKey: CacheKey = {
+        namespace: `rootfs-blob-${manifest.id}`,
+        artifactHash: `${manifest.id}-${rootfsManifest.blobBytes}-${rootfsManifest.entries?.length ?? 0}`,
+        architecture: 'wasm32',
+        abiVersion: 'wasm32-hwjs-linux-6.12',
+        libc: manifest.id === 'alpine-wasm32' ? 'musl' : 'glibc',
+      };
+
+      const rootfsBytes = await cache.coalesce(`fetch:rootfs:${rootfsKey.artifactHash}`, async () => {
+        const cachedRootfs = await cache.get<Uint8Array>(rootfsKey);
+        if (cachedRootfs) return cachedRootfs.value;
+        const rfBlobRes = await fetch(`${baseUri}/blob`, { cache: fetchMode });
+        if (!rfBlobRes.ok) throw new Error(`Failed to fetch ${manifest.id} rootfs blob (${rfBlobRes.status})`);
+        const bytes = new Uint8Array(await rfBlobRes.arrayBuffer());
+        const hash = await sha256Hex(bytes);
+        await cache.put({ ...rootfsKey, artifactHash: hash }, bytes, {
+          sizeBytes: bytes.byteLength,
+          verified: true,
+          pinned: false,
+          weight: 1.2,
+          skipOpfsWrite: true,
+        });
+        // Also index under manifest signature key for fast warm RAM hit
+        await cache.put(rootfsKey, bytes, {
+          sizeBytes: bytes.byteLength,
+          verified: true,
+          pinned: false,
+          weight: 1.2,
+          skipOpfsWrite: true,
+        });
+        return bytes;
+      });
       if (!isCurrent()) return;
 
       if (rootfsManifest.hasBusyBox === true) {
         throw new Error(`Security/Migration refusal: ${manifest.id} rootfs declares BusyBox.`);
       }
 
-      const vmlinuxBytes = new Uint8Array(vmlinuxBuffer);
+      if (cache.retain(kernelKey)) retainedKeysRef.current.push(kernelKey);
+      if (cache.retain(rootfsKey)) retainedKeysRef.current.push(rootfsKey);
+
       const loadedKernel = await machine.verifyKernel(vmlinuxBytes, {
         abiVersion: 'wasm32-hwjs-linux-6.12',
         expectedSha256: manifest.integrity.kernelSha256,
         requiredExports: ['__wasm_call_ctors', 'wasm_start_kernel', 'wasm_syscall', 'hwjs_done'],
       });
+      setCacheStats(cache.getStats());
+
+      const vmlinuxBuffer = vmlinuxBytes.slice(0).buffer;
+      const rootfsBlobBuffer = rootfsBytes.slice(0).buffer;
 
       const router = new ExecutionRouter();
       const routeDecision = await router.route({
@@ -402,6 +491,73 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
               {bootMetrics.artifactMs ? `Fetch+Verify: ${bootMetrics.artifactMs} ms` : ''}
               {bootMetrics.kernelRunningMs ? ` | Kernel: ${bootMetrics.kernelRunningMs} ms` : ''}
               {bootMetrics.shellReadyMs ? ` | Shell: ${bootMetrics.shellReadyMs} ms` : ''}
+            </div>
+          </div>
+
+          <div data-testid="wasm32-cache-panel" className="space-y-1.5 text-xs border-b border-white/10 pb-2.5">
+            <div className="flex items-center justify-between text-slate-300 font-semibold">
+              <span className="flex items-center gap-1.5">
+                <Database className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Adaptive Cache</span>
+              </span>
+              <span className="text-[10px] font-mono text-emerald-300">
+                {cacheStats.hitRate}% hit ({cacheStats.cacheHits}/{cacheStats.cacheHits + cacheStats.cacheMisses})
+              </span>
+            </div>
+            <div className="text-[11px] font-mono text-slate-400 space-y-0.5">
+              <div>
+                RAM: {(cacheStats.ramUsedBytes / (1024 * 1024)).toFixed(1)} /{' '}
+                {(cacheStats.ramBudgetBytes / (1024 * 1024)).toFixed(0)} MB | Wasm: {cacheStats.wasmModuleCount}
+              </div>
+              <div>
+                OPFS: {(cacheStats.opfsUsedBytes / (1024 * 1024)).toFixed(1)} MB | Evict: {cacheStats.evictions} | Corrupt:{' '}
+                {cacheStats.corruptionEvents}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 pt-0.5">
+              <select
+                aria-label="RAM Cache Budget"
+                data-testid="cache-budget-select"
+                value={Math.round(cacheStats.ramBudgetBytes / (1024 * 1024))}
+                onChange={(e) => {
+                  const cache = AdaptiveCacheManager.getInstance();
+                  cache.setBudgetMB(Number(e.target.value));
+                  setCacheStats(cache.getStats());
+                }}
+                className="bg-black/40 border border-white/15 rounded px-1.5 py-0.5 text-[11px] text-slate-200"
+              >
+                <option value={0}>0 MB (Off)</option>
+                <option value={64}>64 MB</option>
+                <option value={128}>128 MB</option>
+                <option value={256}>256 MB</option>
+                <option value={512}>512 MB</option>
+              </select>
+              {!confirmClearCache ? (
+                <button
+                  type="button"
+                  data-testid="clear-disposable-cache-btn"
+                  onClick={() => setConfirmClearCache(true)}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] bg-white/10 hover:bg-white/15 text-slate-300 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Clear Disposable Cache</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="confirm-clear-disposable-cache-btn"
+                  onClick={async () => {
+                    const cache = AdaptiveCacheManager.getInstance();
+                    await cache.clearCache({ includeOpfs: true });
+                    setCacheStats(cache.getStats());
+                    setConfirmClearCache(false);
+                    appendLog('[Cache] Cleared disposable artifact cache (guest OPFS filesystems preserved).');
+                  }}
+                  className="px-2 py-0.5 rounded text-[11px] bg-amber-600/80 hover:bg-amber-500 text-white cursor-pointer"
+                >
+                  Confirm (Preserves User Data)
+                </button>
+              )}
             </div>
           </div>
 

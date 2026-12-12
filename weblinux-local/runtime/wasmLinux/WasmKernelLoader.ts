@@ -3,6 +3,8 @@
  * Validates kernel SHA-256 integrity, WebAssembly binary validity, and required exports/imports.
  */
 
+import { AdaptiveCacheManager } from '../cache/AdaptiveCacheManager.ts';
+
 export interface KernelArtifactSpec {
   abiVersion: string;
   expectedSha256?: string;
@@ -27,12 +29,38 @@ async function computeSha256Hex(bytes: Uint8Array): Promise<string> {
 
 export class WasmKernelLoader {
   public async loadAndVerify(wasmBytes: Uint8Array, spec: KernelArtifactSpec): Promise<LoadedKernelArtifact> {
+    const cache = AdaptiveCacheManager.getInstance();
+    if (spec.expectedSha256) {
+      const cacheKey = {
+        namespace: 'wasm-kernel-module',
+        artifactHash: spec.expectedSha256.toLowerCase(),
+        architecture: 'wasm32',
+        abiVersion: spec.abiVersion,
+      };
+      const cached = cache.getWasmModule(cacheKey);
+      if (cached) {
+        const exportSet = new Set(cached.exports);
+        const missing = spec.requiredExports.filter((req) => !exportSet.has(req));
+        if (missing.length === 0) {
+          return {
+            module: cached.module,
+            sha256: cached.sha256,
+            sizeBytes: wasmBytes.byteLength,
+            compileMs: 0,
+            exports: cached.exports,
+            imports: cached.imports,
+          };
+        }
+      }
+    }
+
     if (!WebAssembly.validate(wasmBytes)) {
       throw new Error('WasmKernelLoader: kernel failed WebAssembly.validate()');
     }
 
     const sha256 = await computeSha256Hex(wasmBytes);
     if (spec.expectedSha256 && sha256 !== spec.expectedSha256.toLowerCase()) {
+      cache.recordCorruption();
       throw new Error(`WasmKernelLoader: SHA-256 mismatch (expected ${spec.expectedSha256}, got ${sha256})`);
     }
 
@@ -54,6 +82,16 @@ export class WasmKernelLoader {
       name: i.name,
       kind: i.kind,
     }));
+
+    cache.putWasmModule(
+      {
+        namespace: 'wasm-kernel-module',
+        artifactHash: sha256,
+        architecture: 'wasm32',
+        abiVersion: spec.abiVersion,
+      },
+      { module, exports, imports, sha256, compileMs }
+    );
 
     return {
       module,

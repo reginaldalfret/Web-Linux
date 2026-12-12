@@ -36,6 +36,8 @@ const RUNTIME_ASSETS = [
   './vrend/vrend.js',
   './vrend/vrend.wasm',
   './rv.sha256',
+  './wasm32-host.html',
+  './wasm32-provider.js',
   './runtime/vmlinux-wasm64_nommu.wasm',
   './runtime/initramfs-wasm64_nommu.cpio.gz',
 ];
@@ -46,6 +48,12 @@ const DEFAULT_MANIFEST_ASSETS = [
   './manifests/arch.json',
   './manifests/fedora.json',
   './manifests/kali-lab.json',
+  './manifests/debian-wasm32.json',
+  './manifests/ubuntu-wasm32.json',
+  './manifests/arch-wasm32.json',
+  './manifests/fedora-wasm32.json',
+  './manifests/opensuse-wasm32.json',
+  './manifests/alpine-wasm32.json',
 ];
 
 function isCacheableResponse(res) {

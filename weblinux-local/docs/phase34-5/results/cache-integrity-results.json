@@ -1,0 +1,8 @@
+{
+  "sha256Verification": "PASS",
+  "atomicOpfsTempWrite": "PASS",
+  "incompleteWriteRecovery": "PASS",
+  "corruptedOpfsObjectRejection": "PASS",
+  "crossLibcIsolation": "PASS",
+  "observedCorruptionEventsInE2E": 0
+}
