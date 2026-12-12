@@ -1,17 +1,19 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
 import './runtime/graphics';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
-import { Landing } from './pages/Landing';
-import { Compatibility } from './pages/Compatibility';
-import { DistributionSelector } from './pages/DistributionSelector';
-import { DesktopSelector } from './pages/DesktopSelector';
-import { BootScreen } from './pages/BootScreen';
-import { Desktop } from './pages/Desktop';
-import { StorageManagement } from './pages/StorageManagement';
-import { BackupRestore } from './pages/BackupRestore';
-import { Documentation } from './pages/Documentation';
-import { Wasm32ConsoleView } from './pages/Wasm32ConsoleView';
+import { Landing } from './views/Landing';
+import { Compatibility } from './views/Compatibility';
+import { DistributionSelector } from './views/DistributionSelector';
+import { DesktopSelector } from './views/DesktopSelector';
+import { BootScreen } from './views/BootScreen';
+import { Desktop } from './views/Desktop';
+import { StorageManagement } from './views/StorageManagement';
+import { BackupRestore } from './views/BackupRestore';
+import { Documentation } from './views/Documentation';
+import { Wasm32ConsoleView } from './views/Wasm32ConsoleView';
 import { usePwaManager } from './runtime/usePwaManager';
 import { PwaStatusBar } from './components/PwaStatusBar';
 
@@ -23,8 +25,8 @@ import {
 } from '../../../runtime/types';
 import { WasmLinuxAdapter } from '../../../runtime/adapters/WasmLinuxAdapter';
 
-export const App: React.FC = () => {
-  const [currentPage, setCurrentPage] = useState<string>('landing');
+export const App: React.FC<{ initialPage?: string }> = ({ initialPage = 'landing' }) => {
+  const [currentPage, setCurrentPage] = useState<string>(initialPage);
   const [selectedDistro, setSelectedDistro] = useState<DistributionId>('debian-firefox');
   const [selectedDesktop, setSelectedDesktop] = useState<DesktopEnvironmentId>('kde-plasma');
   const [manifests, setManifests] = useState<DistributionManifest[]>([]);

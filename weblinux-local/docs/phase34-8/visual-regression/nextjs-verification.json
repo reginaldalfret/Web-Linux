@@ -1,0 +1,202 @@
+{
+  "timestamp": "2026-12-12T11:42:26.494Z",
+  "edge": {
+    "browser": "msedge",
+    "initialLoadMs": 950,
+    "coldShellReadyMs": 2769,
+    "warmShellReadyMs": 2598,
+    "caps": {
+      "crossOriginIsolated": true,
+      "sharedArrayBuffer": true,
+      "serviceWorkerSupported": true,
+      "swRegistered": true
+    },
+    "routeResults": [
+      {
+        "path": "/",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/compatibility",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/distributions",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/desktops",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/storage",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/backup",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/docs",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/wasm32",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      }
+    ],
+    "visualDiffs": {
+      "landing-desktop": {
+        "comparable": true,
+        "widthA": 1440,
+        "heightA": 900,
+        "widthB": 1440,
+        "heightB": 900,
+        "totalPixels": 1296000,
+        "diffPixels": 278891,
+        "diffPercent": 21.5194
+      },
+      "landing-tablet": {
+        "comparable": true,
+        "widthA": 768,
+        "heightA": 1024,
+        "widthB": 768,
+        "heightB": 1024,
+        "totalPixels": 786432,
+        "diffPixels": 168531,
+        "diffPercent": 21.4298
+      },
+      "landing-mobile": {
+        "comparable": true,
+        "widthA": 390,
+        "heightA": 844,
+        "widthB": 390,
+        "heightB": 844,
+        "totalPixels": 329160,
+        "diffPixels": 113865,
+        "diffPercent": 34.5926
+      },
+      "docs-desktop": {
+        "comparable": true,
+        "widthA": 1440,
+        "heightA": 900,
+        "widthB": 1440,
+        "heightB": 900,
+        "totalPixels": 1296000,
+        "diffPixels": 233300,
+        "diffPercent": 18.0015
+      },
+      "wasm32-debian-desktop": {
+        "comparable": true,
+        "widthA": 1440,
+        "heightA": 900,
+        "widthB": 1440,
+        "heightB": 900,
+        "totalPixels": 1296000,
+        "diffPixels": 7177,
+        "diffPercent": 0.5538
+      }
+    },
+    "guestVerified": true,
+    "terminalTail": "12-05T11:18:14-08:00 wasm32 GNU/Linux\nWEBLINUX_INFO_OK distro=\"Debian GNU/Linux 13 (trixie) wasm32\" arch=wasm32 os=linux root_entries=17 MemTotal:         471416 kB\nkernel=Linux version 6.12.0-wasm32-v0.1-ga6a5c6a404d3 (hwjs@linux-in-the-browser) (clang version 22.0.0git (76768a57d11619b4e145cdc8d879e925332782\n6d), LLD 22.0.0) # SMP 2026-12-05T11:18:14-08:00\nPython 3.12.7\ngit version 2.47.1\nP348_GUEST_VERIFIED\nroot@hwjs:/#  \nON\nControls\nStorage\nNetwork\nUSB\nSerial\nScreen (0:0)\nLog\nConsole (pts/0)",
+    "errors": []
+  },
+  "chrome": {
+    "browser": "chrome",
+    "initialLoadMs": 915,
+    "coldShellReadyMs": 3093,
+    "warmShellReadyMs": 2847,
+    "caps": {
+      "crossOriginIsolated": true,
+      "sharedArrayBuffer": true,
+      "serviceWorkerSupported": true,
+      "swRegistered": true
+    },
+    "routeResults": [
+      {
+        "path": "/",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/compatibility",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/distributions",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/desktops",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/storage",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/backup",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/docs",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/wasm32",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      }
+    ],
+    "visualDiffs": {},
+    "guestVerified": true,
+    "terminalTail": "12-05T11:18:14-08:00 wasm32 GNU/Linux\nWEBLINUX_INFO_OK distro=\"Debian GNU/Linux 13 (trixie) wasm32\" arch=wasm32 os=linux root_entries=17 MemTotal:         471416 kB\nkernel=Linux version 6.12.0-wasm32-v0.1-ga6a5c6a404d3 (hwjs@linux-in-the-browser) (clang version 22.0.0git (76768a57d11619b4e145cdc8d879e925332782\n6d), LLD 22.0.0) # SMP 2026-12-05T11:18:14-08:00\nPython 3.12.7\ngit version 2.47.1\nP348_GUEST_VERIFIED\nroot@hwjs:/#  \nON\nControls\nStorage\nNetwork\nUSB\nSerial\nScreen (0:0)\nLog\nConsole (pts/0)",
+    "errors": []
+  },
+  "httpHeaders": {
+    "rootStatus": 200,
+    "coop": "same-origin",
+    "coep": "require-corp",
+    "wasmStatus": 200,
+    "wasmContentType": "application/wasm",
+    "precacheStatus": 200
+  },
+  "diskRangeCheck": {
+    "sampleDisk": "alpine-kde/integrity.json",
+    "tested": true,
+    "status": 206,
+    "contentRange": "bytes 0-63/220",
+    "acceptRanges": "bytes",
+    "corp": "cross-origin"
+  }
+}
