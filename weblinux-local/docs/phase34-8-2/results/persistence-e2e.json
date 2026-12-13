@@ -1,0 +1,107 @@
+{
+  "timestamp": "2026-12-13T07:28:27.629Z",
+  "edge": {
+    "browser": "msedge",
+    "pageErrors": [],
+    "writeTimings": {
+      "debian-wasm32": 3834,
+      "ubuntu-wasm32": 2336,
+      "arch-wasm32": 2373,
+      "fedora-wasm32": 2473,
+      "opensuse-wasm32": 2399,
+      "alpine-wasm32": 2274
+    },
+    "reloadResults": [
+      {
+        "distro": "debian-wasm32",
+        "shellReadyMs": 2242,
+        "persisted": true,
+        "isolated": true
+      },
+      {
+        "distro": "ubuntu-wasm32",
+        "shellReadyMs": 2335,
+        "persisted": true,
+        "isolated": true
+      },
+      {
+        "distro": "arch-wasm32",
+        "shellReadyMs": 2372,
+        "persisted": true,
+        "isolated": true
+      },
+      {
+        "distro": "fedora-wasm32",
+        "shellReadyMs": 2389,
+        "persisted": true,
+        "isolated": true
+      },
+      {
+        "distro": "opensuse-wasm32",
+        "shellReadyMs": 2557,
+        "persisted": true,
+        "isolated": true
+      },
+      {
+        "distro": "alpine-wasm32",
+        "shellReadyMs": 2405,
+        "persisted": true,
+        "isolated": true
+      }
+    ],
+    "stopStartPersisted": true,
+    "browserRestartPersisted": true
+  },
+  "chrome": {
+    "browser": "chrome",
+    "pageErrors": [],
+    "writeTimings": {
+      "debian-wasm32": 3025,
+      "ubuntu-wasm32": 2510,
+      "arch-wasm32": 2458,
+      "fedora-wasm32": 2290,
+      "opensuse-wasm32": 2259,
+      "alpine-wasm32": 2285
+    },
+    "reloadResults": [
+      {
+        "distro": "debian-wasm32",
+        "shellReadyMs": 2225,
+        "persisted": true,
+        "isolated": true
+      },
+      {
+        "distro": "ubuntu-wasm32",
+        "shellReadyMs": 2167,
+        "persisted": true,
+        "isolated": true
+      },
+      {
+        "distro": "arch-wasm32",
+        "shellReadyMs": 2330,
+        "persisted": true,
+        "isolated": true
+      },
+      {
+        "distro": "fedora-wasm32",
+        "shellReadyMs": 2290,
+        "persisted": true,
+        "isolated": true
+      },
+      {
+        "distro": "opensuse-wasm32",
+        "shellReadyMs": 2514,
+        "persisted": true,
+        "isolated": true
+      },
+      {
+        "distro": "alpine-wasm32",
+        "shellReadyMs": 2106,
+        "persisted": true,
+        "isolated": true
+      }
+    ],
+    "stopStartPersisted": true,
+    "browserRestartPersisted": true
+  }
+}

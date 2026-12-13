@@ -355,7 +355,13 @@ export const Wasm32ConsoleView: React.FC<Wasm32ConsoleViewProps> = ({ manifest, 
       } else if (data.type === 'opfs-persist') {
         if (data.payload?.ok) {
           setPersistedFiles(data.payload.count ?? 0);
-          setOpfsStatus(`OPFS synced (${data.payload.count ?? 0} entries)`);
+          const slotTag =
+            data.payload.activeSlot && data.payload.generation
+              ? ` [slot-${data.payload.activeSlot} gen ${data.payload.generation}]`
+              : '';
+          setOpfsStatus(`OPFS synced (${data.payload.count ?? 0} entries)${slotTag}`);
+        } else if (data.payload?.status === 'storage_full') {
+          setOpfsStatus(`OPFS storage full: ${data.payload?.error || 'quota exceeded'}`);
         } else {
           setOpfsStatus(`OPFS error: ${data.payload?.error || 'unknown'}`);
         }
