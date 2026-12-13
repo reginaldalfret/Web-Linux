@@ -3,7 +3,20 @@
  * Provides an independent abstraction layer over the underlying WebAssembly Linux kernel.
  */
 
-export type DistributionId = 'debian' | 'debian-firefox' | 'ubuntu' | 'ubuntu-kde-epiphany' | 'fedora' | 'fedora-kde' | 'arch' | 'arch-kde' | 'opensuse-tumbleweed-kde' | 'alpine-kde' | 'kali-lab' | 'ubuntu-gnome' | 'ubuntu-kde';
+export type DistributionId = 'debian' | 'debian-firefox' | 'ubuntu' | 'ubuntu-kde-epiphany' | 'fedora' | 'fedora-kde' | 'arch' | 'arch-kde' | 'opensuse-tumbleweed-kde' | 'alpine-kde' | 'kali-lab' | 'ubuntu-gnome' | 'ubuntu-kde' | 'wasm32-linux' | 'debian-wasm32' | 'ubuntu-wasm32' | 'arch-wasm32' | 'fedora-wasm32' | 'opensuse-wasm32' | 'alpine-wasm32';
+
+export type Wasm32LifecycleState =
+  | 'idle'
+  | 'preflight'
+  | 'loading-artifacts'
+  | 'initializing-runtime'
+  | 'booting-kernel'
+  | 'kernel-running'
+  | 'initializing-userspace'
+  | 'shell-ready'
+  | 'stopping'
+  | 'stopped'
+  | 'error';
 
 export type DesktopEnvironmentId = 'kde-plasma' | 'gnome' | 'xfce' | 'cli' | 'ubuntu-gnome' | 'ubuntu-kde' | 'arch-kde' | 'opensuse-tumbleweed-kde' | 'fedora-kde' | 'alpine-kde';
 
@@ -46,11 +59,11 @@ export interface DistributionManifest {
   id: DistributionId;
   name: string;
   releaseVersion: string;
-  architecture: 'riscv64' | 'wasm64' | 'x86_64';
+  architecture: 'riscv64' | 'wasm64' | 'wasm32' | 'x86_64';
   kernelCompatibility: string;
   defaultDesktop: DesktopEnvironmentId;
   supportedDesktops: DesktopEnvironmentId[];
-  packageManager: 'apt' | 'dnf' | 'pacman' | 'zypper' | 'none';
+  packageManager: 'apt' | 'dnf' | 'pacman' | 'zypper' | 'apk' | 'none';
   filesystemLayout: {
     rootMount: string;
     homeMount: string;

@@ -1,0 +1,8 @@
+{
+  "phase": "34.4",
+  "llvm": "LLVM 22.0.0git",
+  "coroutinizer": "HwjsCoroutinize",
+  "drivers": ["brintcc", "brintc++", "brintld", "brintar", "brintconfigure", "brintmake", "brintstrip"],
+  "targets": ["wasm32-hwjs-linux-gnu", "wasm32-hwjs-linux-musl"],
+  "libcs": ["glibc 2.43", "musl 1.2.5"]
+}

@@ -1,0 +1,47 @@
+{
+    "filesystemLayout":  {
+                             "rootMount":  "/",
+                             "homeMount":  "/home/weblinux"
+                         },
+    "id":  "opensuse-wasm32",
+    "releaseVersion":  "tumbleweed",
+    "kernelCompatibility":  "linux-6.12.0-wasm32-v0.1-ga6a5c6a404d3",
+    "runtimeRequirements":  {
+                                "estimatedDiskMB":  128,
+                                "requiresWebGPU":  false,
+                                "recommendedCores":  4,
+                                "minMemoryMB":  512,
+                                "requiresWebGL2":  false,
+                                "requiresSharedArrayBuffer":  true,
+                                "recommendedMemoryMB":  1024,
+                                "requiresOPFS":  true,
+                                "minCores":  2,
+                                "requiresCrossOriginIsolated":  true
+                            },
+    "validationStatus":  "experimental",
+    "name":  "openSUSE Tumbleweed (wasm32)",
+    "notes":  "BusyBox-free openSUSE Tumbleweed wasm32 rootfs on Linux 6.12 + glibc 2.43 + GNU Bash 5.2 + GNU Coreutils 9.5.",
+    "architecture":  "wasm32",
+    "defaultDesktop":  "cli",
+    "packageManager":  "zypper",
+    "licensing":  {
+                      "licenseDocUrl":  "/docs/phase34-3/PHASE34_3_SECURITY_AND_PROVENANCE_REPORT.md",
+                      "baseLicense":  "GPL-2.0 / glibc 2.43",
+                      "redistributionAllowed":  true
+                  },
+    "supportedDesktops":  [
+                              "cli"
+                          ],
+    "integrity":  {
+                      "chunksCount":  1,
+                      "kernelSize":  45811002,
+                      "kernelSha256":  "3c2abcbf9e74709c689ec13ac478415b9d3b0957fbd793c8b2f05ecd195c3540"
+                  },
+    "imageSource":  {
+                        "totalSizeBytes":  64000000,
+                        "chunkSize":  1048576,
+                        "manifestUri":  "/disk/wasm32-linux/vmlinux.wasm",
+                        "id":  "opensuse-wasm32",
+                        "baseUri":  "/disk/wasm32-distros/opensuse-wasm32/"
+                    }
+}

@@ -1,0 +1,29 @@
+{
+  "musl": [
+    "libc-musl.so (1572979 B)",
+    "bash-5.2",
+    "coreutils-9.5 (44 utils)",
+    "sed-4.9 (619585 B)",
+    "gzip-1.13 (390716 B)",
+    "tar-1.35 (1660322 B)",
+    "findutils-4.10.0 (912909 B)"
+  ],
+  "glibc": [
+    "libc-glibc.so (4899558 B)",
+    "bash-5.2",
+    "coreutils-9.5 (44 utils)",
+    "sed-4.9 (374671 B)",
+    "gzip-1.13 (190421 B)",
+    "tar-1.35 (1114935 B)",
+    "findutils-4.10.0 (577040 B)",
+    "gawk-5.3.0 (1653383 B)"
+  ],
+  "blocked": [
+    "grep-3.11 (build error)",
+    "gawk-5.3.0 (musl build error)",
+    "apt/dpkg/pacman/dnf/zypper/apk binaries",
+    "python3",
+    "git",
+    "systemd/openrc"
+  ]
+}

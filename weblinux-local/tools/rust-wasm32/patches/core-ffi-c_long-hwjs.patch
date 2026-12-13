@@ -1,0 +1,11 @@
+--- a/library/core/src/ffi/primitives.rs
++++ b/library/core/src/ffi/primitives.rs
+@@ -140,7 +140,7 @@ mod c_long_definition {
+         any(
+             all(target_pointer_width = "64", not(windows)),
+             // wasm32 Linux ABI uses 64-bit long
+-            all(target_arch = "wasm32", target_os = "linux")
++            all(target_arch = "wasm32", target_os = "linux", not(target_vendor = "hwjs"))
+         ) => {
+             pub(super) type c_long = i64;
+             pub(super) type c_ulong = u64;

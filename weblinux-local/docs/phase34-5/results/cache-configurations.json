@@ -1,0 +1,34 @@
+{
+  "profiles": {
+    "disabled": 0,
+    "low": 64,
+    "conservative": 128,
+    "balanced": 256,
+    "performance": 512,
+    "high-memory": 1024
+  },
+  "defaultMB": 128,
+  "softLimitRatio": 0.8,
+  "experimentalMatrix": [
+    {
+      "id": "A",
+      "label": "Native browser only (no-store, RAM off, OPFS off)"
+    },
+    {
+      "id": "B",
+      "label": "Browser HTTP/SW cache (force-cache, RAM off, OPFS off)"
+    },
+    {
+      "id": "C",
+      "label": "Browser + OPFS cache (RAM off, OPFS on)"
+    },
+    {
+      "id": "D",
+      "label": "Browser + RAM cache (RAM 256MB, OPFS off)"
+    },
+    {
+      "id": "E",
+      "label": "Full Adaptive Cache (RAM 256MB + OPFS on)"
+    }
+  ]
+}

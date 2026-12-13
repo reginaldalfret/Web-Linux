@@ -1,0 +1,13 @@
+{
+  "cacheNamespace": "weblinux-cache/",
+  "guestNamespacesPreserved": [
+    "weblinux-wasm32-fs-debian-wasm32",
+    "weblinux-wasm32-fs-ubuntu-wasm32",
+    "weblinux-wasm32-fs-arch-wasm32",
+    "weblinux-wasm32-fs-fedora-wasm32",
+    "weblinux-wasm32-fs-opensuse-wasm32",
+    "weblinux-wasm32-fs-alpine-wasm32"
+  ],
+  "observedCacheOpfsMB": 43.7,
+  "disposableClearPreservedUserData": true
+}

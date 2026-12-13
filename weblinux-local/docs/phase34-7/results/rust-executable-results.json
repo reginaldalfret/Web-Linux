@@ -1,0 +1,16 @@
+{
+  "timestamp": "2026-12-12T11:28:16.700Z",
+  "executables": [
+    "rust-wasm32-smoke",
+    "rust-alloc-test",
+    "weblinux-rust-std-test",
+    "weblinux-info",
+    "weblinux-verify",
+    "weblinux-fs-check",
+    "weblinux-package-audit",
+    "weblinux-rust-bench",
+    "weblinux-c-calls-rust"
+  ],
+  "edgePassed": 6,
+  "chromePassed": 6
+}

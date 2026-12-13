@@ -1,0 +1,7 @@
+{
+  "configuredBudgetMB": 256,
+  "softLimitMB": 204.8,
+  "observedPeakMB": 255.1,
+  "evictionsDuringSixDistroSweep": 8,
+  "neverExceededHardBudget": true
+}

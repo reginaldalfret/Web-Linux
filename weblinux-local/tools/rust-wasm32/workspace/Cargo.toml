@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/rust-wasm32-smoke",
+  "crates/rust-alloc-test",
+  "crates/weblinux-rust-std-test",
+  "crates/weblinux-info",
+  "crates/weblinux-verify",
+  "crates/weblinux-fs-check",
+  "crates/weblinux-package-audit",
+  "crates/weblinux-rust-bench",
+  "crates/weblinux-rust-lib",
+]
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = false
+
+[patch.crates-io]
+libc = { path = "/root/brintos-build/rust-vendor/libc-0.2.185" }

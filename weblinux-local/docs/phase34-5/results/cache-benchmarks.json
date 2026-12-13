@@ -1,0 +1,120 @@
+{
+  "results": [
+    {
+      "id": "A",
+      "label": "Native browser only (no-store, RAM off, OPFS off)",
+      "trials": [
+        3154,
+        2936,
+        3558,
+        2498,
+        2766
+      ],
+      "coldMs": 3154,
+      "warmTrials": [
+        2936,
+        3558,
+        2498,
+        2766
+      ],
+      "medianMs": 2936,
+      "p95Ms": 3558,
+      "minMs": 2498,
+      "maxMs": 3558,
+      "cachePanel": "Adaptive Cache\n0% hit (0/10)\nRAM: 0.0 / 0 MB | Wasm: 0\nOPFS: 0.0 MB | Evict: 0 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+    },
+    {
+      "id": "B",
+      "label": "Browser HTTP/SW cache (force-cache, RAM off, OPFS off)",
+      "trials": [
+        2564,
+        2553,
+        2367,
+        2432,
+        2483
+      ],
+      "coldMs": 2564,
+      "warmTrials": [
+        2553,
+        2367,
+        2432,
+        2483
+      ],
+      "medianMs": 2483,
+      "p95Ms": 2564,
+      "minMs": 2367,
+      "maxMs": 2564,
+      "cachePanel": "Adaptive Cache\n0% hit (0/10)\nRAM: 0.0 / 0 MB | Wasm: 0\nOPFS: 0.0 MB | Evict: 0 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+    },
+    {
+      "id": "C",
+      "label": "Browser + OPFS cache (RAM off, OPFS on)",
+      "trials": [
+        2441,
+        2117,
+        1982,
+        2066,
+        2083
+      ],
+      "coldMs": 2441,
+      "warmTrials": [
+        2117,
+        1982,
+        2066,
+        2083
+      ],
+      "medianMs": 2083,
+      "p95Ms": 2441,
+      "minMs": 1982,
+      "maxMs": 2441,
+      "cachePanel": "Adaptive Cache\n40% hit (4/10)\nRAM: 0.0 / 0 MB | Wasm: 0\nOPFS: 43.7 MB | Evict: 0 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+    },
+    {
+      "id": "D",
+      "label": "Browser + RAM cache (RAM 256MB, OPFS off)",
+      "trials": [
+        2182,
+        1100,
+        1221,
+        1254,
+        1116
+      ],
+      "coldMs": 2182,
+      "warmTrials": [
+        1100,
+        1221,
+        1254,
+        1116
+      ],
+      "medianMs": 1221,
+      "p95Ms": 2182,
+      "minMs": 1100,
+      "maxMs": 2182,
+      "cachePanel": "Adaptive Cache\n85.71% hit (12/14)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 0.0 MB | Evict: 0 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+    },
+    {
+      "id": "E",
+      "label": "Full Adaptive Cache (RAM 256MB + OPFS on)",
+      "trials": [
+        2008,
+        1269,
+        1233,
+        1236,
+        1117
+      ],
+      "coldMs": 2008,
+      "warmTrials": [
+        1269,
+        1233,
+        1236,
+        1117
+      ],
+      "medianMs": 1236,
+      "p95Ms": 2008,
+      "minMs": 1117,
+      "maxMs": 2008,
+      "cachePanel": "Adaptive Cache\n92.86% hit (13/14)\nRAM: 193.2 / 256 MB | Wasm: 1\nOPFS: 0.0 MB | Evict: 0 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+    }
+  ],
+  "errors": []
+}

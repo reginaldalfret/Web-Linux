@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { runFilesystemQualification } from '../phase33-closure/guest-filesystem-qualification.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('E:/Web-Linux/node_modules/playwright');
@@ -40,7 +41,7 @@ async function runGuestCmd(page, cmd, timeoutMs = 8000) {
 }
 
 async function qualifyOne(cfg) {
-  const outPath = `D:\\weblinux-disks\\phase33-compatibility-stabilization\\qual-${cfg.id}.json`;
+  const outPath = `D:\\weblinux-disks\\phase33-closure\\qual-${cfg.id}.json`;
   const profileDir = `D:\\weblinux-disks\\phase23-startup-optimization\\.edge-profile-${cfg.outDir}`;
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
 
@@ -104,8 +105,9 @@ async function qualifyOne(cfg) {
       requestAnimationFrame(step);
     }));
 
-    const rwOut = await runGuestCmd(page, `${cfg.chrootCmd} /bin/sh -c 'echo p33_rw_ok >/tmp/p33_rw && cat /tmp/p33_rw && rm -f /tmp/p33_rw'`, 15000);
-    rec.fsReadWriteOk = rwOut.includes('p33_rw_ok');
+    const fsQual = await runFilesystemQualification(page, cfg.chrootCmd, `p33c_${cfg.outDir}_${Date.now()}`);
+    rec.fsReadWriteOk = fsQual.passed;
+    rec.fsCategory = fsQual.category;
 
     const rt = await page.evaluate(() => ({
       displayBackend: window.rvDisplay?.backend?.() || null,

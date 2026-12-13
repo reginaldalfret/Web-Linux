@@ -1,0 +1,14 @@
+--- a/library/std/src/sys/fs/unix.rs
++++ b/library/std/src/sys/fs/unix.rs
+@@ -163,7 +163,10 @@ cfg_has_statx! {{
+         // do it again.
+         #[repr(u8)]
+         enum STATX_STATE{ Unknown = 0, Present, Unavailable }
+-        static STATX_SAVED_STATE: Atomic<u8> = AtomicU8::new(STATX_STATE::Unknown as u8);
++        #[cfg(target_vendor = "hwjs")]
++        static STATX_SAVED_STATE: Atomic<u8> = AtomicU8::new(STATX_STATE::Present as u8);
++        #[cfg(not(target_vendor = "hwjs"))]
++        static STATX_SAVED_STATE: Atomic<u8> = AtomicU8::new(STATX_STATE::Unknown as u8);
+ 
+         syscall!(
+             fn statx(

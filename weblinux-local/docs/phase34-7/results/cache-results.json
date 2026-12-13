@@ -1,0 +1,7 @@
+{
+  "timestamp": "2026-12-12T11:28:16.700Z",
+  "module": "runtime/cache/SharedArtifactCache.ts",
+  "method": "makeRustArtifactKey",
+  "libcIsolationVerified": true,
+  "unitTestsPassed": 3
+}

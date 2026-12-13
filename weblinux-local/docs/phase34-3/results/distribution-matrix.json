@@ -1,0 +1,41 @@
+{
+  "phase": "34.3",
+  "distributions": [
+    {
+      "id": "debian-wasm32",
+      "name": "Debian GNU/Linux 13",
+      "libc": "glibc 2.43",
+      "pm": "apt/dpkg (metadata staged; binary blocked)"
+    },
+    {
+      "id": "ubuntu-wasm32",
+      "name": "Ubuntu 24.04.1 LTS",
+      "libc": "glibc 2.43",
+      "pm": "apt/dpkg (metadata staged; binary blocked)"
+    },
+    {
+      "id": "arch-wasm32",
+      "name": "Arch Linux",
+      "libc": "glibc 2.43",
+      "pm": "pacman (config staged; binary blocked)"
+    },
+    {
+      "id": "fedora-wasm32",
+      "name": "Fedora Linux 41",
+      "libc": "glibc 2.43",
+      "pm": "dnf/rpm (config staged; binary blocked)"
+    },
+    {
+      "id": "opensuse-wasm32",
+      "name": "openSUSE Tumbleweed",
+      "libc": "glibc 2.43",
+      "pm": "zypper/rpm (config staged; binary blocked)"
+    },
+    {
+      "id": "alpine-wasm32",
+      "name": "Alpine Linux 3.21",
+      "libc": "musl 1.2.5",
+      "pm": "apk (config staged; binary blocked)"
+    }
+  ]
+}

@@ -1,16 +1,19 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
 import './runtime/graphics';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
-import { Landing } from './pages/Landing';
-import { Compatibility } from './pages/Compatibility';
-import { DistributionSelector } from './pages/DistributionSelector';
-import { DesktopSelector } from './pages/DesktopSelector';
-import { BootScreen } from './pages/BootScreen';
-import { Desktop } from './pages/Desktop';
-import { StorageManagement } from './pages/StorageManagement';
-import { BackupRestore } from './pages/BackupRestore';
-import { Documentation } from './pages/Documentation';
+import { Landing } from './views/Landing';
+import { Compatibility } from './views/Compatibility';
+import { DistributionSelector } from './views/DistributionSelector';
+import { DesktopSelector } from './views/DesktopSelector';
+import { BootScreen } from './views/BootScreen';
+import { Desktop } from './views/Desktop';
+import { StorageManagement } from './views/StorageManagement';
+import { BackupRestore } from './views/BackupRestore';
+import { Documentation } from './views/Documentation';
+import { Wasm32ConsoleView } from './views/Wasm32ConsoleView';
 import { usePwaManager } from './runtime/usePwaManager';
 import { PwaStatusBar } from './components/PwaStatusBar';
 
@@ -22,8 +25,28 @@ import {
 } from '../../../runtime/types';
 import { WasmLinuxAdapter } from '../../../runtime/adapters/WasmLinuxAdapter';
 
-export const App: React.FC = () => {
-  const [currentPage, setCurrentPage] = useState<string>('landing');
+export const App: React.FC<{ initialPage?: string }> = ({ initialPage = 'landing' }) => {
+  const [currentPage, setCurrentPage] = useState<string>(initialPage);
+
+  const navigateTo = (page: string) => {
+    setCurrentPage(page);
+    if (typeof window !== 'undefined' && page !== 'boot' && page !== 'desktop') {
+      const targetPath = page === 'landing' ? '/' : `/${page}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ page }, '', targetPath);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      const seg = window.location.pathname.replace(/^\/+|\/+$/g, '');
+      const valid = new Set(['compatibility', 'distributions', 'desktops', 'storage', 'backup', 'docs', 'wasm32']);
+      setCurrentPage(valid.has(seg) ? seg : 'landing');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [selectedDistro, setSelectedDistro] = useState<DistributionId>('debian-firefox');
   const [selectedDesktop, setSelectedDesktop] = useState<DesktopEnvironmentId>('kde-plasma');
   const [manifests, setManifests] = useState<DistributionManifest[]>([]);
@@ -47,7 +70,20 @@ export const App: React.FC = () => {
 
   // Load distribution manifests
   useEffect(() => {
-    const distroIds: DistributionId[] = ['debian-firefox', 'ubuntu-kde-epiphany', 'arch-kde', 'opensuse-tumbleweed-kde', 'fedora-kde', 'alpine-kde'];
+    const distroIds: DistributionId[] = [
+      'debian-wasm32',
+      'ubuntu-wasm32',
+      'arch-wasm32',
+      'opensuse-wasm32',
+      'fedora-wasm32',
+      'alpine-wasm32',
+      'debian-firefox',
+      'ubuntu-kde-epiphany',
+      'arch-kde',
+      'opensuse-tumbleweed-kde',
+      'fedora-kde',
+      'alpine-kde',
+    ];
     Promise.allSettled(distroIds.map(id => adapter.loadManifest(id)))
       .then(results => {
         const loaded: DistributionManifest[] = [];
@@ -126,6 +162,7 @@ export const App: React.FC = () => {
   }, []);
 
   const resolveKdeDesktop = (id: DistributionId): DesktopEnvironmentId => {
+    if (id === 'wasm32-linux' || id.endsWith('-wasm32')) return 'cli';
     if (id === 'ubuntu' || id === 'ubuntu-kde-epiphany') return 'ubuntu-kde';
     if (id === 'arch-kde') return 'arch-kde';
     if (id === 'opensuse-tumbleweed-kde') return 'opensuse-tumbleweed-kde';
@@ -138,6 +175,13 @@ export const App: React.FC = () => {
     try {
       const distroToBoot = overrideDistroId ?? selectedDistro;
       const targetDesktop = overrideDistroId ? resolveKdeDesktop(overrideDistroId) : selectedDesktop;
+
+      if (distroToBoot === 'wasm32-linux' || distroToBoot.endsWith('-wasm32')) {
+        setSelectedDistro(distroToBoot);
+        setSelectedDesktop('cli');
+        setCurrentPage('wasm32');
+        return;
+      }
 
       setCurrentPage('boot');
       setLogs([]);
@@ -259,11 +303,12 @@ export const App: React.FC = () => {
     currentPage === 'docs' ||
     currentPage === 'storage' ||
     currentPage === 'boot' ||
-    currentPage === 'desktop';
+    currentPage === 'desktop' ||
+    currentPage === 'wasm32';
 
   return (
     <div className={`flex flex-col bg-[#090a0f] text-slate-100 ${isViewportLocked ? 'h-screen w-screen overflow-hidden' : 'min-h-screen'}`}>
-      {currentPage !== 'desktop' && currentPage !== 'boot' && (
+      {currentPage !== 'desktop' && currentPage !== 'boot' && currentPage !== 'wasm32' && (
         <PwaStatusBar
           pwa={pwaState}
           isGuestActive={isGuestSessionActive}
@@ -273,9 +318,9 @@ export const App: React.FC = () => {
         />
       )}
       {/* Navbar: hidden on landing, features, docs, about, and active full desktop session */}
-      {currentPage !== 'desktop' && currentPage !== 'landing' && currentPage !== 'compatibility' && currentPage !== 'docs' && currentPage !== 'storage' && (
+      {currentPage !== 'desktop' && currentPage !== 'landing' && currentPage !== 'compatibility' && currentPage !== 'docs' && currentPage !== 'storage' && currentPage !== 'wasm32' && (
         <Navbar
-          onNavigate={(page) => setCurrentPage(page)}
+          onNavigate={(page) => navigateTo(page)}
           overlay={currentPage === 'boot'}
         />
       )}
@@ -284,7 +329,7 @@ export const App: React.FC = () => {
       <main className="flex-1 min-h-0 flex flex-col">
         {currentPage === 'landing' && (
           <Landing
-            onNavigate={(page) => setCurrentPage(page)}
+            onNavigate={(page) => navigateTo(page)}
             onSelectDistro={(id) => {
               const distroId = id as DistributionId;
               setSelectedDistro(distroId);
@@ -297,7 +342,7 @@ export const App: React.FC = () => {
 
         {currentPage === 'compatibility' && (
           <Compatibility
-            onNavigate={(page) => setCurrentPage(page)}
+            onNavigate={(page) => navigateTo(page)}
           />
         )}
 
@@ -319,6 +364,13 @@ export const App: React.FC = () => {
             selectedDesktop={selectedDesktop}
             onSelect={(id) => setSelectedDesktop(id)}
             onLaunch={handleLaunch}
+          />
+        )}
+
+        {currentPage === 'wasm32' && (
+          <Wasm32ConsoleView
+            manifest={currentManifest}
+            onExit={() => navigateTo('landing')}
           />
         )}
 

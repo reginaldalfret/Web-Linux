@@ -1,0 +1,10 @@
+{
+  "phase": "34.4",
+  "kernel": {
+    "version": "Linux 6.12.0-wasm32-v0.1-ga6a5c6a404d3",
+    "abi": "wasm32-hwjs-linux-6.12",
+    "file": "vmlinux.wasm",
+    "sizeBytes": 45811002,
+    "sha256": "3c2abcbf9e74709c689ec13ac478415b9d3b0957fbd793c8b2f05ecd195c3540"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "timestamp": "2026-12-12T09:19:52.860Z",
+  "blocker": "wasmc++: FATAL: no staged libc++ headers at /root/brintos-build/brintium/sysroot/build/musl-1.2.5-build/include/c++/v1 — run 'make -C sysroot cxx-runtimes'",
+  "probeCommand": "brintc++ --libc=glibc -c /tmp/cxx_probe.cpp",
+  "components": [
+    {
+      "name": "apt / libapt-pkg",
+      "distros": [
+        "debian-wasm32",
+        "ubuntu-wasm32"
+      ],
+      "status": "BLOCKED",
+      "reason": "Requires C++ compiler + libc++ runtime headers (missing sysroot cxx-runtimes)"
+    },
+    {
+      "name": "dnf / libdnf",
+      "distros": [
+        "fedora-wasm32"
+      ],
+      "status": "BLOCKED",
+      "reason": "Requires C++ compiler + libc++ runtime headers + libsolv/librepo closure"
+    },
+    {
+      "name": "zypper / libzypp / Boost",
+      "distros": [
+        "opensuse-wasm32"
+      ],
+      "status": "BLOCKED",
+      "reason": "Requires C++ compiler + libc++ runtime headers + Boost"
+    },
+    {
+      "name": "systemd",
+      "distros": [
+        "debian-wasm32",
+        "ubuntu-wasm32",
+        "arch-wasm32",
+        "fedora-wasm32",
+        "opensuse-wasm32"
+      ],
+      "status": "BLOCKED",
+      "reason": "Requires cgroups v2, udev/netlink, and D-Bus not supported in current wasm32-hwjs runtime"
+    }
+  ]
+}

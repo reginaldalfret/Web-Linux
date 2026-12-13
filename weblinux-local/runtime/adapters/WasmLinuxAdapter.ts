@@ -746,6 +746,7 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
   }
 
   private commandWaiters: Set<(chunk: string) => void> = new Set();
+  private commandQueue: Promise<unknown> = Promise.resolve();
 
   private notifyCommandWaiters(chunk: string): void {
     for (const waiter of this.commandWaiters) {
@@ -753,7 +754,16 @@ export class WasmLinuxAdapter implements IRuntimeAdapter {
     }
   }
 
-  public async runCommand(command: string, timeoutMs: number = 30000): Promise<CommandResult> {
+  public runCommand(command: string, timeoutMs: number = 30000): Promise<CommandResult> {
+    const next = this.commandQueue.then(
+      () => this.executeSerializedCommand(command, timeoutMs),
+      () => this.executeSerializedCommand(command, timeoutMs)
+    );
+    this.commandQueue = next.catch(() => {});
+    return next;
+  }
+
+  private async executeSerializedCommand(command: string, timeoutMs: number = 30000): Promise<CommandResult> {
     if (!this.activeOs || !this.activeOs.key_input) {
       throw new Error('Linux runtime is not active. Cannot execute guest command.');
     }

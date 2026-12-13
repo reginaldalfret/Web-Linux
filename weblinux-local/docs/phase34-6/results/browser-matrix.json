@@ -1,0 +1,184 @@
+{
+  "edge": {
+    "browser": "msedge",
+    "distroResults": [
+      {
+        "id": "debian-wasm32",
+        "pkgMgr": "dpkg",
+        "kernelRunningMs": 3080,
+        "shellReadyMs": 4109,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": true,
+        "cachePanel": "Adaptive Cache\n60% hit (3/5)\nRAM: 201.9 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 0 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "ubuntu-wasm32",
+        "pkgMgr": "dpkg",
+        "kernelRunningMs": 1254,
+        "shellReadyMs": 1936,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": false,
+        "cachePanel": "Adaptive Cache\n62.5% hit (5/8)\nRAM: 201.9 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 2 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "arch-wasm32",
+        "pkgMgr": "pacman",
+        "kernelRunningMs": 1463,
+        "shellReadyMs": 2043,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": false,
+        "cachePanel": "Adaptive Cache\n63.64% hit (7/11)\nRAM: 211.6 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 4 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "fedora-wasm32",
+        "pkgMgr": "rpm",
+        "kernelRunningMs": 1392,
+        "shellReadyMs": 1930,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": false,
+        "cachePanel": "Adaptive Cache\n64.29% hit (9/14)\nRAM: 242.9 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 6 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "opensuse-wasm32",
+        "pkgMgr": "rpm",
+        "kernelRunningMs": 1557,
+        "shellReadyMs": 2141,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": false,
+        "cachePanel": "Adaptive Cache\n64.71% hit (11/17)\nRAM: 242.9 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 8 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "alpine-wasm32",
+        "pkgMgr": "apk",
+        "kernelRunningMs": 1222,
+        "shellReadyMs": 1659,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": true,
+        "cachePanel": "Adaptive Cache\n69.57% hit (16/23)\nRAM: 222.4 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 10 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      }
+    ],
+    "cacheBench": {
+      "trials": [
+        1538,
+        1349,
+        1201,
+        1290,
+        1119
+      ],
+      "coldMs": 1538,
+      "warmTrials": [
+        1349,
+        1201,
+        1290,
+        1119
+      ],
+      "medianMs": 1290,
+      "p95Ms": 1538,
+      "minMs": 1119,
+      "maxMs": 1538
+    },
+    "disposableClearPreservedUserData": true,
+    "reloadPersisted": true,
+    "stabilityCyclesMs": [
+      1538,
+      1349,
+      1201,
+      1290,
+      1119,
+      1083,
+      994,
+      1109,
+      1304,
+      1238
+    ],
+    "errors": []
+  },
+  "chrome": {
+    "browser": "chrome",
+    "distroResults": [
+      {
+        "id": "debian-wasm32",
+        "pkgMgr": "dpkg",
+        "kernelRunningMs": 3409,
+        "shellReadyMs": 4323,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": true,
+        "cachePanel": "Adaptive Cache\n60% hit (3/5)\nRAM: 201.9 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 0 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "ubuntu-wasm32",
+        "pkgMgr": "dpkg",
+        "kernelRunningMs": 1218,
+        "shellReadyMs": 1887,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": false,
+        "cachePanel": "Adaptive Cache\n62.5% hit (5/8)\nRAM: 201.9 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 2 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "arch-wasm32",
+        "pkgMgr": "pacman",
+        "kernelRunningMs": 1235,
+        "shellReadyMs": 1787,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": false,
+        "cachePanel": "Adaptive Cache\n63.64% hit (7/11)\nRAM: 211.6 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 4 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "fedora-wasm32",
+        "pkgMgr": "rpm",
+        "kernelRunningMs": 1472,
+        "shellReadyMs": 2091,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": false,
+        "cachePanel": "Adaptive Cache\n64.29% hit (9/14)\nRAM: 242.9 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 6 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "opensuse-wasm32",
+        "pkgMgr": "rpm",
+        "kernelRunningMs": 1192,
+        "shellReadyMs": 1779,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": false,
+        "cachePanel": "Adaptive Cache\n64.71% hit (11/17)\nRAM: 242.9 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 8 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      },
+      {
+        "id": "alpine-wasm32",
+        "pkgMgr": "apk",
+        "kernelRunningMs": 1210,
+        "shellReadyMs": 1714,
+        "python3127": true,
+        "git2471": true,
+        "pkgCycleOk": true,
+        "opfsPersisted": true,
+        "cachePanel": "Adaptive Cache\n69.57% hit (16/23)\nRAM: 222.4 / 256 MB | Wasm: 1\nOPFS: 43.7 MB | Evict: 10 | Corrupt: 0\n0 MB (Off)\n64 MB\n128 MB\n256 MB\n512 MB\nClear Disposable Cache"
+      }
+    ],
+    "cacheBench": null,
+    "disposableClearPreservedUserData": false,
+    "reloadPersisted": false,
+    "stabilityCyclesMs": [],
+    "errors": []
+  }
+}

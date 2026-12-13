@@ -1,0 +1,81 @@
+{
+  "timestamp": "2026-12-12T11:30:04.531Z",
+  "edge": {
+    "browser": "msedge",
+    "initialLoadMs": 2817,
+    "coldShellReadyMs": 3553,
+    "warmShellReadyMs": 1160,
+    "caps": {
+      "crossOriginIsolated": true,
+      "sharedArrayBuffer": true,
+      "serviceWorker": true
+    },
+    "errors": []
+  },
+  "chrome": {
+    "browser": "chrome",
+    "initialLoadMs": 1605,
+    "coldShellReadyMs": 2862,
+    "warmShellReadyMs": 1418,
+    "caps": {
+      "crossOriginIsolated": true,
+      "sharedArrayBuffer": true,
+      "serviceWorker": true
+    },
+    "errors": []
+  },
+  "rangeCheck": {
+    "status": 404,
+    "contentRange": null,
+    "acceptRanges": null,
+    "coop": "same-origin",
+    "coep": "require-corp"
+  },
+  "screenshots": [
+    {
+      "route": "/",
+      "state": "landing",
+      "viewport": "desktop",
+      "width": 1440,
+      "height": 900,
+      "browser": "msedge",
+      "file": "vite-landing-desktop.png"
+    },
+    {
+      "route": "/",
+      "state": "landing",
+      "viewport": "tablet",
+      "width": 768,
+      "height": 1024,
+      "browser": "msedge",
+      "file": "vite-landing-tablet.png"
+    },
+    {
+      "route": "/",
+      "state": "landing",
+      "viewport": "mobile",
+      "width": 390,
+      "height": 844,
+      "browser": "msedge",
+      "file": "vite-landing-mobile.png"
+    },
+    {
+      "route": "/",
+      "state": "docs",
+      "viewport": "desktop",
+      "width": 1440,
+      "height": 900,
+      "browser": "msedge",
+      "file": "vite-docs-desktop.png"
+    },
+    {
+      "route": "/",
+      "state": "wasm32-debian-running",
+      "viewport": "desktop",
+      "width": 1440,
+      "height": 900,
+      "browser": "msedge",
+      "file": "vite-wasm32-debian-desktop.png"
+    }
+  ]
+}

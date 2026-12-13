@@ -1,0 +1,103 @@
+{
+  "timestamp": "2026-12-07T12:52:57.478Z",
+  "browser": "msedge",
+  "cycles": 10,
+  "iframeCountAfterStop": 0,
+  "errors": [],
+  "coldTrial1": {
+    "kernelRunningMs": 1144,
+    "shellReadyMs": 1975,
+    "stopMs": 73
+  },
+  "warmFiveTrials": {
+    "kernelRunningMs": {
+      "min": 847,
+      "median": 932,
+      "max": 1058,
+      "samples": [
+        1058,
+        902,
+        932,
+        1030,
+        847
+      ]
+    },
+    "shellReadyMs": {
+      "min": 1363,
+      "median": 1565,
+      "max": 1743,
+      "samples": [
+        1743,
+        1551,
+        1736,
+        1565,
+        1363
+      ]
+    },
+    "stopMs": {
+      "min": 55,
+      "median": 66,
+      "max": 67,
+      "samples": [
+        65,
+        67,
+        55,
+        66,
+        66
+      ]
+    }
+  },
+  "allTenCycles": {
+    "kernelRunningMs": {
+      "min": 847,
+      "median": 931,
+      "max": 1144,
+      "samples": [
+        1144,
+        1058,
+        902,
+        932,
+        1030,
+        847,
+        930,
+        1029,
+        848,
+        907
+      ]
+    },
+    "shellReadyMs": {
+      "min": 1363,
+      "median": 1558,
+      "max": 1975,
+      "samples": [
+        1975,
+        1743,
+        1551,
+        1736,
+        1565,
+        1363,
+        1498,
+        1633,
+        1364,
+        1457
+      ]
+    },
+    "stopMs": {
+      "min": 55,
+      "median": 66,
+      "max": 73,
+      "samples": [
+        73,
+        65,
+        67,
+        55,
+        66,
+        66,
+        65,
+        62,
+        68,
+        67
+      ]
+    }
+  }
+}

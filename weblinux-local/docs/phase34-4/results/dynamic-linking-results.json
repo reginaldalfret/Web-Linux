@@ -1,0 +1,30 @@
+{
+  "phase": "34.4",
+  "kernel": {
+    "version": "Linux 6.12.0-wasm32-v0.1-ga6a5c6a404d3",
+    "abi": "wasm32-hwjs-linux-6.12",
+    "path": "D:/weblinux-disks/wasm32-linux/vmlinux.wasm",
+    "sizeBytes": 45811002,
+    "sha256": "3c2abcbf9e74709c689ec13ac478415b9d3b0957fbd793c8b2f05ecd195c3540"
+  },
+  "dynamicLinkingTests": [
+    {
+      "libc": "musl 1.2.5",
+      "sharedLibrary": "libweblinux_test.so",
+      "testBinary": "dltest",
+      "operations": ["dlopen(\"/lib/libweblinux_test.so\", RTLD_NOW)", "dlsym(..., \"weblinux_add\")", "fn(19, 23)", "dlclose(...)"],
+      "observedOutput": "DLOPEN_OK sum=42",
+      "pid1ExitStatus": 0,
+      "status": "PASS"
+    },
+    {
+      "libc": "glibc 2.43",
+      "sharedLibrary": "libweblinux_test.so",
+      "testBinary": "dltest",
+      "operations": ["dlopen(\"/lib/libweblinux_test.so\", RTLD_NOW)", "dlsym(..., \"weblinux_add\")", "fn(19, 23)", "dlclose(...)"],
+      "observedOutput": "DLOPEN_OK sum=42",
+      "pid1ExitStatus": 0,
+      "status": "PASS"
+    }
+  ]
+}

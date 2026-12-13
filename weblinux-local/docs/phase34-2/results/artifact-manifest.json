@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "phase": "34.2",
+  "artifacts": [
+    {
+      "name": "vmlinux.wasm",
+      "servedPath": "/disk/wasm32-linux/vmlinux.wasm",
+      "sizeBytes": 45811002,
+      "sha256": "3c2abcbf9e74709c689ec13ac478415b9d3b0957fbd793c8b2f05ecd195c3540",
+      "importsCount": 14,
+      "exportsCount": 160,
+      "coroutinizedFunctions": 19894,
+      "license": "GPL-2.0"
+    },
+    {
+      "name": "busybox.wasm",
+      "servedPath": "/disk/wasm32-linux/busybox.wasm",
+      "sizeBytes": 3986821,
+      "sha256": "0847aedc9f64a2da5a7e93e057c7848509db95d45315934ec7aca6f03149ba82",
+      "importsCount": 4,
+      "exportsCount": 105,
+      "license": "GPL-2.0"
+    },
+    {
+      "name": "hardware.js",
+      "servedPath": "/disk/wasm32-linux/hardware.js",
+      "sizeBytes": 4677945,
+      "sha256": "c5dc4808cd888f4dc4b1ef97e1beba6e881a4a2a4e35ba7c2a266b1767b572a8"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "wasm32-linux",
+  "name": "Linux 6.12 + BusyBox (wasm32)",
+  "releaseVersion": "6.12.0-wasm32-v0.1 / BusyBox 1.37.0",
+  "architecture": "wasm32",
+  "kernelCompatibility": "linux-6.12.0-wasm32-v0.1-ga6a5c6a404d3",
+  "defaultDesktop": "cli",
+  "supportedDesktops": [
+    "cli"
+  ],
+  "packageManager": "none",
+  "filesystemLayout": {
+    "rootMount": "/",
+    "homeMount": "/home/weblinux"
+  },
+  "imageSource": {
+    "baseUri": "/disk/wasm32-linux/",
+    "chunkSize": 1048576,
+    "totalSizeBytes": 54475768,
+    "manifestUri": "/disk/wasm32-linux/vmlinux.wasm",
+    "id": "3c2abcbf9e74709c689ec13ac478415b"
+  },
+  "integrity": {
+    "kernelSha256": "3c2abcbf9e74709c689ec13ac478415b9d3b0957fbd793c8b2f05ecd195c3540",
+    "initrdSha256": "0847aedc9f64a2da5a7e93e057c7848509db95d45315934ec7aca6f03149ba82",
+    "kernelSize": 45811002,
+    "initrdSize": 3986821,
+    "chunksCount": 1
+  },
+  "runtimeRequirements": {
+    "minMemoryMB": 512,
+    "recommendedMemoryMB": 1024,
+    "minCores": 2,
+    "recommendedCores": 4,
+    "requiresSharedArrayBuffer": true,
+    "requiresCrossOriginIsolated": true,
+    "requiresWebGL2": false,
+    "requiresWebGPU": false,
+    "requiresOPFS": false,
+    "estimatedDiskMB": 64
+  },
+  "licensing": {
+    "baseLicense": "GPL-2.0 (Linux 6.12 & BusyBox 1.37.0) / MIT (musl 1.2.5)",
+    "redistributionAllowed": true,
+    "licenseDocUrl": "/docs/phase34-1/PHASE34_1_LICENSE_AND_COMPLIANCE_AUDIT.md"
+  },
+  "validationStatus": "experimental",
+  "notes": "Experimental WebAssembly-native Linux 6.12 (arch/wasm32) + musl 1.2.5 + BusyBox 1.37.0 executed via HardwareJS without CPU emulation."
+}

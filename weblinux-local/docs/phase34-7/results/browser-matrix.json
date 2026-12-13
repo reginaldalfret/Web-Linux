@@ -1,0 +1,369 @@
+{
+  "edge": {
+    "browser": "msedge",
+    "distroResults": [
+      {
+        "id": "debian-wasm32",
+        "libc": "glibc",
+        "kernelRunningMs": 3140,
+        "shellReadyMs": 4227,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": true,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      },
+      {
+        "id": "ubuntu-wasm32",
+        "libc": "glibc",
+        "kernelRunningMs": 1630,
+        "shellReadyMs": 2280,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": true,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      },
+      {
+        "id": "arch-wasm32",
+        "libc": "glibc",
+        "kernelRunningMs": 1603,
+        "shellReadyMs": 2388,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": true,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      },
+      {
+        "id": "fedora-wasm32",
+        "libc": "glibc",
+        "kernelRunningMs": 1468,
+        "shellReadyMs": 2135,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": true,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      },
+      {
+        "id": "opensuse-wasm32",
+        "libc": "glibc",
+        "kernelRunningMs": 1268,
+        "shellReadyMs": 1852,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": true,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      },
+      {
+        "id": "alpine-wasm32",
+        "libc": "musl",
+        "kernelRunningMs": 1454,
+        "shellReadyMs": 2037,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": false,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      }
+    ],
+    "benchmarks": {
+      "debian-wasm32": {
+        "libc": "glibc",
+        "rust": {
+          "int_us": {
+            "trials": [
+              1064,
+              489,
+              495,
+              489
+            ],
+            "median": 495,
+            "p95": 1064,
+            "min": 489,
+            "max": 1064
+          },
+          "float_us": {
+            "trials": [
+              1244,
+              424,
+              414,
+              414
+            ],
+            "median": 424,
+            "p95": 1244,
+            "min": 414,
+            "max": 1244
+          },
+          "alloc_us": {
+            "trials": [
+              180,
+              75,
+              55,
+              54
+            ],
+            "median": 75,
+            "p95": 180,
+            "min": 54,
+            "max": 180
+          },
+          "fs_us": {
+            "trials": [
+              1550,
+              509,
+              904,
+              515
+            ],
+            "median": 904,
+            "p95": 1550,
+            "min": 509,
+            "max": 1550
+          }
+        },
+        "c": {
+          "int_us": {
+            "trials": [
+              220,
+              100,
+              90,
+              106
+            ],
+            "median": 106,
+            "p95": 220,
+            "min": 90,
+            "max": 220
+          },
+          "float_us": {
+            "trials": [
+              865,
+              405,
+              410,
+              405
+            ],
+            "median": 410,
+            "p95": 865,
+            "min": 405,
+            "max": 865
+          },
+          "alloc_us": {
+            "trials": [
+              190,
+              180,
+              141,
+              205
+            ],
+            "median": 190,
+            "p95": 205,
+            "min": 141,
+            "max": 205
+          },
+          "fs_us": {
+            "trials": [
+              936,
+              379,
+              314,
+              575
+            ],
+            "median": 575,
+            "p95": 936,
+            "min": 314,
+            "max": 936
+          }
+        }
+      },
+      "alpine-wasm32": {
+        "libc": "musl",
+        "rust": {
+          "int_us": {
+            "trials": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "median": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "float_us": {
+            "trials": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "median": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "alloc_us": {
+            "trials": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "median": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          },
+          "fs_us": {
+            "trials": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "median": 0,
+            "p95": 0,
+            "min": 0,
+            "max": 0
+          }
+        },
+        "c": {
+          "int_us": {
+            "trials": [
+              176,
+              95,
+              95,
+              99
+            ],
+            "median": 99,
+            "p95": 176,
+            "min": 95,
+            "max": 176
+          },
+          "float_us": {
+            "trials": [
+              865,
+              425,
+              425,
+              410
+            ],
+            "median": 425,
+            "p95": 865,
+            "min": 410,
+            "max": 865
+          },
+          "alloc_us": {
+            "trials": [
+              434,
+              89,
+              89,
+              85
+            ],
+            "median": 89,
+            "p95": 434,
+            "min": 85,
+            "max": 434
+          },
+          "fs_us": {
+            "trials": [
+              1606,
+              335,
+              335,
+              310
+            ],
+            "median": 335,
+            "p95": 1606,
+            "min": 310,
+            "max": 1606
+          }
+        }
+      }
+    },
+    "reloadPersisted": true,
+    "errors": []
+  },
+  "chrome": {
+    "browser": "chrome",
+    "distroResults": [
+      {
+        "id": "debian-wasm32",
+        "libc": "glibc",
+        "kernelRunningMs": 2278,
+        "shellReadyMs": 3178,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": true,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      },
+      {
+        "id": "ubuntu-wasm32",
+        "libc": "glibc",
+        "kernelRunningMs": 1210,
+        "shellReadyMs": 1862,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": true,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      },
+      {
+        "id": "arch-wasm32",
+        "libc": "glibc",
+        "kernelRunningMs": 1306,
+        "shellReadyMs": 1926,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": true,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      },
+      {
+        "id": "fedora-wasm32",
+        "libc": "glibc",
+        "kernelRunningMs": 1357,
+        "shellReadyMs": 1974,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": true,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      },
+      {
+        "id": "opensuse-wasm32",
+        "libc": "glibc",
+        "kernelRunningMs": 1424,
+        "shellReadyMs": 2040,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": true,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      },
+      {
+        "id": "alpine-wasm32",
+        "libc": "musl",
+        "kernelRunningMs": 1226,
+        "shellReadyMs": 1758,
+        "rustNoStdOk": true,
+        "rustAllocOk": true,
+        "rustStdOk": true,
+        "dlopenFfiOk": false,
+        "cCallsRustFfiOk": true,
+        "utilitiesOk": true
+      }
+    ],
+    "benchmarks": {},
+    "reloadPersisted": false,
+    "errors": []
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 2,
+  "phase": "34.1",
+  "targetArchitecture": "wasm32-hwjs-linux-musl",
+  "legacyKernel": {
+    "artifact": "apps/web/public/runtime/vmlinux-wasm64_nommu.wasm",
+    "sizeBytes": 7380050,
+    "sha256": "31287a56f4d80f5767dc2e07abf1986a3722a6fb6f1bef72d714d189a2e65c49",
+    "banner": "Linux version 7.0.0+ (clang 18.1.2)",
+    "importsCount": 20,
+    "exportsCount": 10994
+  },
+  "upstreamReferences": {
+    "unkernel": {
+      "url": "https://github.com/pithings/unkernel.git",
+      "commit": "c035669cf3d5b7dc912de8682f9c569823006862",
+      "status": "accessible",
+      "license": "GPL-2.0 (kernel) / MIT (SDK)"
+    },
+    "brintosLinuxInTheBrowser": {
+      "url": "https://gitlab.com/brintos/linux-in-the-browser.git",
+      "commit": "c27232b1a20b571f71b7b94dd9caa29d05ee342e",
+      "branch": "joel-dev",
+      "status": "recovered (public GitLab)",
+      "license": "See component submodules"
+    },
+    "brintosBrintium": {
+      "url": "https://gitlab.com/brintos/toolchain/brintium.git",
+      "commit": "c6b209781949207341c443e2810f571304ef728a",
+      "branch": "main",
+      "status": "recovered (public GitLab)",
+      "license": "GPL-2.0 (package.json)"
+    },
+    "brintosHwjsCc": {
+      "url": "https://gitlab.com/brintos/toolchain/hwjs-cc.git",
+      "commit": "21f0d4cae65641b0b8ac1af85f9112a4a2c01e3e",
+      "branch": "joel-dev",
+      "status": "recovered (public GitLab)",
+      "license": "GPL-2.0 (package.json)"
+    },
+    "brintosLlvm": {
+      "url": "https://gitlab.com/brintos/toolchain/llvm-project.git",
+      "commit": "76768a57d11619b4e145cdc8d879e9253327826d",
+      "baseCommit": "60513b8d6ebacde46e8fbe4faf1319ac87e990e3",
+      "branch": "wasm32",
+      "status": "recovered (public GitLab)",
+      "license": "Apache-2.0 WITH LLVM-exception"
+    },
+    "brintosLinux": {
+      "url": "https://gitlab.com/brintos/packages/modified/linux.git",
+      "commit": "a6a5c6a404d3c491c32f17ff6e30dfa38a036846",
+      "branch": "wasm32",
+      "status": "recovered (public GitLab)",
+      "license": "GPL-2.0"
+    },
+    "brintosMusl": {
+      "url": "https://gitlab.com/brintos/toolchain/musl.git",
+      "commit": "b680d89082c260fd32a9ca8d3fea881da0262e44",
+      "branch": "wasm32",
+      "status": "recovered (public GitLab)",
+      "license": "MIT"
+    },
+    "brintosBusybox": {
+      "url": "https://gitlab.com/brintos/packages/unmodified/busybox.git",
+      "commit": "244c0a01eece537e9d7e8318a5c320a836cc604b",
+      "pinnedSubmoduleCommit": "be7d1b7b1701d225379bc1665487ed0871b592a5",
+      "branch": "master",
+      "status": "recovered (public GitLab)",
+      "license": "GPL-2.0"
+    },
+    "brintosHardwarejs": {
+      "url": "https://gitlab.com/brintos/hardwarejs.git",
+      "commit": "712bccafc9662ad058495900946b495c5b24dc84",
+      "branch": "main",
+      "status": "recovered (public GitLab)",
+      "license": "No top-level LICENSE file in upstream repo (reference inspection only)"
+    }
+  }
+}

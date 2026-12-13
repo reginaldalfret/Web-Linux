@@ -1,0 +1,67 @@
+{
+  "note": "wasm32 CLI (Bash 5.2 + Coreutils 9.5) shell-ready times compared descriptively; legacy RISC-V boots full KDE Plasma 6 desktop so workloads are not 1:1 equivalent.",
+  "wasm32EdgeShellReadyMs": [
+    {
+      "id": "debian-wasm32",
+      "kernelRunningMs": 1721,
+      "shellReadyMs": 2821
+    },
+    {
+      "id": "ubuntu-wasm32",
+      "kernelRunningMs": 1206,
+      "shellReadyMs": 2176
+    },
+    {
+      "id": "arch-wasm32",
+      "kernelRunningMs": 974,
+      "shellReadyMs": 1841
+    },
+    {
+      "id": "fedora-wasm32",
+      "kernelRunningMs": 1076,
+      "shellReadyMs": 1808
+    },
+    {
+      "id": "opensuse-wasm32",
+      "kernelRunningMs": 925,
+      "shellReadyMs": 1709
+    },
+    {
+      "id": "alpine-wasm32",
+      "kernelRunningMs": 871,
+      "shellReadyMs": 1553
+    }
+  ],
+  "wasm32ChromeShellReadyMs": [
+    {
+      "id": "debian-wasm32",
+      "kernelRunningMs": 1351,
+      "shellReadyMs": 2235
+    },
+    {
+      "id": "ubuntu-wasm32",
+      "kernelRunningMs": 967,
+      "shellReadyMs": 1717
+    },
+    {
+      "id": "arch-wasm32",
+      "kernelRunningMs": 1002,
+      "shellReadyMs": 1752
+    },
+    {
+      "id": "fedora-wasm32",
+      "kernelRunningMs": 1005,
+      "shellReadyMs": 1737
+    },
+    {
+      "id": "opensuse-wasm32",
+      "kernelRunningMs": 888,
+      "shellReadyMs": 1671
+    },
+    {
+      "id": "alpine-wasm32",
+      "kernelRunningMs": 921,
+      "shellReadyMs": 1671
+    }
+  ]
+}

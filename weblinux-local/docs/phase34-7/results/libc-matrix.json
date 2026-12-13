@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-12-12T11:28:16.700Z",
+  "glibc": {
+    "version": "2.43",
+    "target": "wasm32-hwjs-linux-gnu",
+    "dynamicLinking": true,
+    "distros": [
+      "debian-wasm32",
+      "ubuntu-wasm32",
+      "arch-wasm32",
+      "fedora-wasm32",
+      "opensuse-wasm32"
+    ]
+  },
+  "musl": {
+    "version": "1.2.5",
+    "target": "wasm32-hwjs-linux-musl",
+    "staticLinking": true,
+    "distros": [
+      "alpine-wasm32"
+    ]
+  }
+}

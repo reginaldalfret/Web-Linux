@@ -1,0 +1,8 @@
+{
+  "timestamp": "2026-12-12T11:28:16.700Z",
+  "targets": [
+    "tools/rust-wasm32/targets/wasm32-hwjs-linux-gnu.json",
+    "tools/rust-wasm32/targets/wasm32-hwjs-linux-musl.json"
+  ],
+  "linkerDriver": "tools/rust-wasm32/bin/brint-rust-ld"
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "distroId": "debian-wasm32",
+    "libc": "glibc 2.43",
+    "hasBusyBox": false,
+    "entries": 780,
+    "blobBytes": 82965460,
+    "blobMiB": 79.12
+  },
+  {
+    "distroId": "ubuntu-wasm32",
+    "libc": "glibc 2.43",
+    "hasBusyBox": false,
+    "entries": 780,
+    "blobBytes": 82965534,
+    "blobMiB": 79.12
+  },
+  {
+    "distroId": "arch-wasm32",
+    "libc": "glibc 2.43",
+    "hasBusyBox": false,
+    "entries": 772,
+    "blobBytes": 88015588,
+    "blobMiB": 83.94
+  },
+  {
+    "distroId": "fedora-wasm32",
+    "libc": "glibc 2.43",
+    "hasBusyBox": false,
+    "entries": 778,
+    "blobBytes": 104438022,
+    "blobMiB": 99.6
+  },
+  {
+    "distroId": "opensuse-wasm32",
+    "libc": "glibc 2.43",
+    "hasBusyBox": false,
+    "entries": 777,
+    "blobBytes": 104438002,
+    "blobMiB": 99.6
+  },
+  {
+    "distroId": "alpine-wasm32",
+    "libc": "musl 1.2.5",
+    "hasBusyBox": false,
+    "entries": 783,
+    "blobBytes": 93684272,
+    "blobMiB": 89.34
+  }
+]

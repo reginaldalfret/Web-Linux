@@ -1,0 +1,150 @@
+{
+  "edge": [
+    {
+      "id": "debian-wasm32",
+      "libc": "glibc",
+      "kernelRunningMs": 3140,
+      "shellReadyMs": 4227,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": true,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    },
+    {
+      "id": "ubuntu-wasm32",
+      "libc": "glibc",
+      "kernelRunningMs": 1630,
+      "shellReadyMs": 2280,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": true,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    },
+    {
+      "id": "arch-wasm32",
+      "libc": "glibc",
+      "kernelRunningMs": 1603,
+      "shellReadyMs": 2388,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": true,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    },
+    {
+      "id": "fedora-wasm32",
+      "libc": "glibc",
+      "kernelRunningMs": 1468,
+      "shellReadyMs": 2135,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": true,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    },
+    {
+      "id": "opensuse-wasm32",
+      "libc": "glibc",
+      "kernelRunningMs": 1268,
+      "shellReadyMs": 1852,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": true,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    },
+    {
+      "id": "alpine-wasm32",
+      "libc": "musl",
+      "kernelRunningMs": 1454,
+      "shellReadyMs": 2037,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": false,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    }
+  ],
+  "chrome": [
+    {
+      "id": "debian-wasm32",
+      "libc": "glibc",
+      "kernelRunningMs": 2278,
+      "shellReadyMs": 3178,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": true,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    },
+    {
+      "id": "ubuntu-wasm32",
+      "libc": "glibc",
+      "kernelRunningMs": 1210,
+      "shellReadyMs": 1862,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": true,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    },
+    {
+      "id": "arch-wasm32",
+      "libc": "glibc",
+      "kernelRunningMs": 1306,
+      "shellReadyMs": 1926,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": true,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    },
+    {
+      "id": "fedora-wasm32",
+      "libc": "glibc",
+      "kernelRunningMs": 1357,
+      "shellReadyMs": 1974,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": true,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    },
+    {
+      "id": "opensuse-wasm32",
+      "libc": "glibc",
+      "kernelRunningMs": 1424,
+      "shellReadyMs": 2040,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": true,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    },
+    {
+      "id": "alpine-wasm32",
+      "libc": "musl",
+      "kernelRunningMs": 1226,
+      "shellReadyMs": 1758,
+      "rustNoStdOk": true,
+      "rustAllocOk": true,
+      "rustStdOk": true,
+      "dlopenFfiOk": false,
+      "cCallsRustFfiOk": true,
+      "utilitiesOk": true
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "phase": "34.4",
+  "gates": [
+    { "id": "P34.4-01", "item": "Dynamic linking (dlopen/dlsym/dlclose) on musl 1.2.5 & glibc 2.43", "status": "PASS", "evidence": "DLOPEN_OK sum=42, PID 1 exit 0 on vmlinux.wasm" },
+    { "id": "P34.4-02", "item": "Standalone GNU utilities (grep, sed, gawk, find, tar, gzip, xz, bzip2, diff, patch, make, which) + zero BusyBox", "status": "PASS", "evidence": "All 12 utilities compiled for both musl & glibc; hasBusyBox=false across all 6 distros" },
+    { "id": "P34.4-03", "item": "Real C PID 1 init (weblinux-init) compiled & booted on vmlinux.wasm", "status": "PASS", "evidence": "INIT_OK + /proc/version printed as PID 1; full systemd marked BLOCKED" },
+    { "id": "P34.4-04", "item": "CPython 3.12.7 compiled & executed on vmlinux.wasm + Edge/Chrome", "status": "PASS", "evidence": "glibc Python 3.12.7 (39.07 MB) verified on all 5 glibc distros in Edge & Chrome" },
+    { "id": "P34.4-05", "item": "Git 2.47.1 compiled & executed on vmlinux.wasm + Edge/Chrome", "status": "PASS", "evidence": "glibc & musl Git 2.47.1 built; git init/add/commit/log passed across all 6 distros in Edge & Chrome" },
+    { "id": "P34.4-06", "item": "Distro package managers (apk-tools, apt/dpkg, pacman, dnf/rpm, zypper/rpm)", "status": "BLOCKED", "evidence": "Honest blocker audit recorded in python-git-pkgmgr-results.json (missing OpenSSL/Meson/C++deps/guest networking)" },
+    { "id": "P34.4-07", "item": "Edge & Chrome E2E across all 6 wasm32 distros + OPFS persistence + reload", "status": "PASS", "evidence": "browser-matrix-p344.json: 6/6 distros PASS in Edge & Chrome, 0 pageerrors, Stop/Start & reload OPFS PASS" },
+    { "id": "P34.4-08", "item": "Phase 30-34.4 regression suite + tsc && vite build", "status": "PASS", "evidence": "54/54 baseline + 2/2 phase34-4 tests + tsc/vite build exit 0" }
+  ]
+}

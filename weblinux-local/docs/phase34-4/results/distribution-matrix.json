@@ -1,0 +1,11 @@
+{
+  "phase": "34.4",
+  "distributions": [
+    { "id": "debian-wasm32", "libc": "glibc 2.43", "entries": 768, "blobBytes": 78362587, "hasBusyBox": false, "git": "2.47.1", "python": "3.12.7", "pkgMgr": "BLOCKED (apt/dpkg)" },
+    { "id": "ubuntu-wasm32", "libc": "glibc 2.43", "entries": 768, "blobBytes": 78362587, "hasBusyBox": false, "git": "2.47.1", "python": "3.12.7", "pkgMgr": "BLOCKED (apt/dpkg)" },
+    { "id": "arch-wasm32", "libc": "glibc 2.43", "entries": 767, "blobBytes": 78362587, "hasBusyBox": false, "git": "2.47.1", "python": "3.12.7", "pkgMgr": "BLOCKED (pacman)" },
+    { "id": "fedora-wasm32", "libc": "glibc 2.43", "entries": 768, "blobBytes": 78362587, "hasBusyBox": false, "git": "2.47.1", "python": "3.12.7", "pkgMgr": "BLOCKED (dnf/rpm)" },
+    { "id": "opensuse-wasm32", "libc": "glibc 2.43", "entries": 767, "blobBytes": 78362587, "hasBusyBox": false, "git": "2.47.1", "python": "3.12.7", "pkgMgr": "BLOCKED (zypper/rpm)" },
+    { "id": "alpine-wasm32", "libc": "musl 1.2.5", "entries": 110, "blobBytes": 32484884, "hasBusyBox": false, "git": "2.47.1", "python": "pending/musl", "pkgMgr": "BLOCKED (apk-tools)" }
+  ]
+}

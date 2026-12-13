@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-12-12T11:28:16.700Z",
+  "rustCallsC_dlopen": {
+    "library": "/usr/lib/libweblinux_c.so",
+    "symbol": "weblinux_c_add(19, 23)",
+    "result": 42,
+    "targets": [
+      "glibc"
+    ]
+  },
+  "cCallsRust_staticlib": {
+    "symbol": "weblinux_rust_mul(6, 7)",
+    "result": 42,
+    "targets": [
+      "glibc",
+      "musl"
+    ]
+  }
+}

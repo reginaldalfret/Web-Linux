@@ -1,0 +1,13 @@
+{
+  "timestamp": "2026-12-12T11:28:16.700Z",
+  "rustVersion": "1.98.0-nightly (423e3d252 2026-05-24)",
+  "llvmVersion": "22.1.6",
+  "brintiumClang": "22.0.0git (76768a57d11619b4e145cdc8d879e9253327826d)",
+  "brintiumCommit": "c6b209781949207341c443e2810f571304ef728a",
+  "patches": [
+    "tools/rust-wasm32/patches/std-args-hwjs.patch",
+    "tools/rust-wasm32/patches/core-ffi-c_long-hwjs.patch",
+    "tools/rust-wasm32/patches/std-weak-syscall-hwjs.patch",
+    "tools/rust-wasm32/patches/setup_libc_vendor.py"
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "timestamp": "2026-12-07T18:31:50.551Z",
+  "edge": {
+    "browser": "msedge",
+    "distroResults": [
+      {
+        "id": "debian-wasm32",
+        "kernelRunningMs": 3580,
+        "shellReadyMs": 4571,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": true,
+        "busyboxFree": true,
+        "persistedStopStart": true
+      },
+      {
+        "id": "ubuntu-wasm32",
+        "kernelRunningMs": 1866,
+        "shellReadyMs": 2717,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": true,
+        "busyboxFree": true,
+        "persistedStopStart": null
+      },
+      {
+        "id": "arch-wasm32",
+        "kernelRunningMs": 4329,
+        "shellReadyMs": 5517,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": true,
+        "busyboxFree": true,
+        "persistedStopStart": null
+      },
+      {
+        "id": "fedora-wasm32",
+        "kernelRunningMs": 2392,
+        "shellReadyMs": 3662,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": true,
+        "busyboxFree": true,
+        "persistedStopStart": null
+      },
+      {
+        "id": "opensuse-wasm32",
+        "kernelRunningMs": 2886,
+        "shellReadyMs": 4332,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": true,
+        "busyboxFree": true,
+        "persistedStopStart": null
+      },
+      {
+        "id": "alpine-wasm32",
+        "kernelRunningMs": 2495,
+        "shellReadyMs": 3694,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": false,
+        "busyboxFree": true,
+        "persistedStopStart": true
+      }
+    ],
+    "reloadPersisted": true,
+    "bootTrialsMs": [
+      2556,
+      2966,
+      2904,
+      2151,
+      2583
+    ],
+    "errors": []
+  },
+  "chrome": {
+    "browser": "chrome",
+    "distroResults": [
+      {
+        "id": "debian-wasm32",
+        "kernelRunningMs": 3212,
+        "shellReadyMs": 4281,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": true,
+        "busyboxFree": true,
+        "persistedStopStart": true
+      },
+      {
+        "id": "ubuntu-wasm32",
+        "kernelRunningMs": 2367,
+        "shellReadyMs": 3399,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": true,
+        "busyboxFree": true,
+        "persistedStopStart": null
+      },
+      {
+        "id": "arch-wasm32",
+        "kernelRunningMs": 2163,
+        "shellReadyMs": 3231,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": true,
+        "busyboxFree": true,
+        "persistedStopStart": null
+      },
+      {
+        "id": "fedora-wasm32",
+        "kernelRunningMs": 1886,
+        "shellReadyMs": 2886,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": true,
+        "busyboxFree": true,
+        "persistedStopStart": null
+      },
+      {
+        "id": "opensuse-wasm32",
+        "kernelRunningMs": 2724,
+        "shellReadyMs": 3809,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": true,
+        "busyboxFree": true,
+        "persistedStopStart": null
+      },
+      {
+        "id": "alpine-wasm32",
+        "kernelRunningMs": 2240,
+        "shellReadyMs": 2955,
+        "gnuUtilsOk": true,
+        "gitOk": true,
+        "pythonOk": false,
+        "busyboxFree": true,
+        "persistedStopStart": true
+      }
+    ],
+    "reloadPersisted": null,
+    "bootTrialsMs": [],
+    "errors": []
+  }
+}
