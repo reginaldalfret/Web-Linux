@@ -1,29 +1,171 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { NextRequest } from 'next/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const PUBLIC_DISK_DIR = path.resolve(process.cwd(), 'public', 'disk');
-// Constructed dynamically so Next.js/webpack static file tracing never scans host D:\weblinux-disks at build time
-const LOCAL_D_DISK_DIR = path.resolve(process.env.WEBLINUX_DISK_DIR || ['D:', 'weblinux-disks'].join(path.sep));
+// Configurable via WEBLINUX_DISK_ROOT (or legacy WEBLINUX_DISK_DIR). On Linux VPS with no env set, disabled safely.
+const CONFIGURED_DISK_ROOT = (() => {
+  const envRoot = process.env.WEBLINUX_DISK_ROOT || process.env.WEBLINUX_DISK_DIR;
+  if (envRoot && envRoot.trim()) return path.resolve(envRoot.trim());
+  if (process.platform === 'win32') {
+    const devDrive = String.fromCharCode(68) + ':';
+    return path.resolve(devDrive, 'weblinux-disks');
+  }
+  return null;
+})();
 const DISK_CACHE_DIR = path.resolve(process.cwd(), '.disk_cache');
 
 function contentTypeFor(subpath: string): string {
-  if (subpath.endsWith('.wasm')) return 'application/wasm';
-  if (subpath.endsWith('.json')) return 'application/json; charset=utf-8';
+  const lower = subpath.toLowerCase();
+  if (lower.endsWith('.wasm')) return 'application/wasm';
+  if (lower.endsWith('.json')) return 'application/json; charset=utf-8';
+  if (lower.endsWith('.js') || lower.endsWith('.mjs')) return 'application/javascript; charset=utf-8';
+  if (lower.endsWith('.bin') || lower.endsWith('.img')) return 'application/octet-stream';
   return 'application/octet-stream';
 }
 
-function safeResolve(baseDir: string, segments: string[]): string | null {
-  const joined = path.join(baseDir, ...segments);
-  const resolved = path.resolve(joined);
-  const normalizedBase = baseDir.endsWith(path.sep) ? baseDir : baseDir + path.sep;
-  if (resolved !== baseDir && !resolved.startsWith(normalizedBase)) {
+function validateSegments(rawSegments: string[]): string[] | null {
+  if (!rawSegments || rawSegments.length === 0) return null;
+  const clean: string[] = [];
+  for (const seg of rawSegments) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(seg);
+    } catch {
+      return null;
+    }
+    if (
+      !decoded ||
+      decoded === '.' ||
+      decoded === '..' ||
+      decoded.includes('\0') ||
+      decoded.includes('\\') ||
+      decoded.includes('/') ||
+      decoded.includes(':') ||
+      decoded.includes('..')
+    ) {
+      return null;
+    }
+    clean.push(decoded);
+  }
+  return clean;
+}
+
+function safeResolveRealFile(baseDir: string | null, segments: string[]): string | null {
+  if (!baseDir || !fs.existsSync(baseDir)) return null;
+  let realBase: string;
+  try {
+    realBase = fs.realpathSync(baseDir);
+  } catch {
     return null;
   }
-  return resolved;
+  const candidate = path.resolve(realBase, ...segments);
+  const normalizedBase = realBase.endsWith(path.sep) ? realBase : realBase + path.sep;
+  if (!candidate.startsWith(normalizedBase)) return null;
+  if (!fs.existsSync(candidate)) return null;
+  try {
+    const realCandidate = fs.realpathSync(candidate);
+    if (!realCandidate.startsWith(normalizedBase)) return null;
+    if (!fs.statSync(realCandidate).isFile()) return null;
+    return realCandidate;
+  } catch {
+    return null;
+  }
+}
+
+function baseHeadersFor(contentType: string, extraHeaders: Record<string, string>): Record<string, string> {
+  return {
+    'Content-Type': contentType,
+    'Accept-Ranges': 'bytes',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
+    'Access-Control-Allow-Origin': '*',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'require-corp',
+    ...extraHeaders,
+  };
+}
+
+function parseSingleRange(rangeHeader: string, total: number): { start: number; end: number } | 'unsatisfiable' | 'invalid' {
+  const trimmed = rangeHeader.trim();
+  if (!/^bytes=/i.test(trimmed)) return 'invalid';
+  const spec = trimmed.slice(6).trim();
+  // Multi-range or empty spec -> reject cleanly
+  if (!spec || spec.includes(',')) return 'unsatisfiable';
+  const match = /^(\d*)-(\d*)$/.exec(spec);
+  if (!match) return 'unsatisfiable';
+  const [, startStr, endStr] = match;
+  if (!startStr && !endStr) return 'unsatisfiable';
+  if (total === 0) return 'unsatisfiable';
+
+  if (!startStr && endStr) {
+    const suffix = Number.parseInt(endStr, 10);
+    if (!Number.isFinite(suffix) || suffix <= 0) return 'unsatisfiable';
+    const start = Math.max(0, total - suffix);
+    return { start, end: total - 1 };
+  }
+
+  const start = Number.parseInt(startStr, 10);
+  let end = endStr ? Number.parseInt(endStr, 10) : total - 1;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || start > end) {
+    return 'unsatisfiable';
+  }
+  end = Math.min(end, total - 1);
+  return { start, end };
+}
+
+function streamFileWithRange(
+  filePath: string,
+  contentType: string,
+  rangeHeader: string | null,
+  method: string,
+  extraHeaders: Record<string, string> = {}
+): Response {
+  const total = fs.statSync(filePath).size;
+  const headers = baseHeadersFor(contentType, extraHeaders);
+
+  if (rangeHeader) {
+    const parsed = parseSingleRange(rangeHeader, total);
+    if (parsed === 'unsatisfiable') {
+      return new Response(null, {
+        status: 416,
+        headers: { ...headers, 'Content-Range': `bytes */${total}` },
+      });
+    }
+    if (parsed !== 'invalid') {
+      const { start, end } = parsed;
+      const len = end - start + 1;
+      if (method === 'HEAD') {
+        return new Response(null, {
+          status: 206,
+          headers: { ...headers, 'Content-Range': `bytes ${start}-${end}/${total}`, 'Content-Length': String(len) },
+        });
+      }
+      const nodeStream = fs.createReadStream(filePath, { start, end });
+      const webStream = Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
+      return new Response(webStream, {
+        status: 206,
+        headers: { ...headers, 'Content-Range': `bytes ${start}-${end}/${total}`, 'Content-Length': String(len) },
+      });
+    }
+  }
+
+  if (method === 'HEAD' || total === 0) {
+    return new Response(total === 0 && method !== 'HEAD' ? new Uint8Array(0) : null, {
+      status: 200,
+      headers: { ...headers, 'Content-Length': String(total) },
+    });
+  }
+
+  const nodeStream = fs.createReadStream(filePath);
+  const webStream = Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
+  return new Response(webStream, {
+    status: 200,
+    headers: { ...headers, 'Content-Length': String(total) },
+  });
 }
 
 function serveBufferWithRange(
@@ -34,51 +176,27 @@ function serveBufferWithRange(
   extraHeaders: Record<string, string> = {}
 ): Response {
   const total = buf.length;
-  const baseHeaders: Record<string, string> = {
-    'Content-Type': contentType,
-    'Accept-Ranges': 'bytes',
-    'Cross-Origin-Resource-Policy': 'cross-origin',
-    'Access-Control-Allow-Origin': '*',
-    'Cross-Origin-Opener-Policy': 'same-origin',
-    'Cross-Origin-Embedder-Policy': 'require-corp',
-    ...extraHeaders,
-  };
-
+  const headers = baseHeadersFor(contentType, extraHeaders);
   if (rangeHeader) {
-    const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
-    if (match) {
-      let start = match[1] ? Number.parseInt(match[1], 10) : 0;
-      let end = match[2] ? Number.parseInt(match[2], 10) : total - 1;
-      if (!match[1] && match[2]) {
-        const suffix = Number.parseInt(match[2], 10);
-        start = Math.max(0, total - suffix);
-        end = total - 1;
-      }
-      if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= total) {
-        return new Response(null, {
-          status: 416,
-          headers: { ...baseHeaders, 'Content-Range': `bytes */${total}` },
-        });
-      }
-      end = Math.min(end, total - 1);
-      const slice = buf.subarray(start, end + 1);
+    const parsed = parseSingleRange(rangeHeader, total);
+    if (parsed === 'unsatisfiable') {
+      return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': `bytes */${total}` } });
+    }
+    if (parsed !== 'invalid') {
+      const slice = buf.subarray(parsed.start, parsed.end + 1);
       return new Response(method === 'HEAD' ? null : new Uint8Array(slice), {
         status: 206,
         headers: {
-          ...baseHeaders,
-          'Content-Range': `bytes ${start}-${end}/${total}`,
+          ...headers,
+          'Content-Range': `bytes ${parsed.start}-${parsed.end}/${total}`,
           'Content-Length': String(slice.length),
         },
       });
     }
   }
-
   return new Response(method === 'HEAD' ? null : new Uint8Array(buf), {
     status: 200,
-    headers: {
-      ...baseHeaders,
-      'Content-Length': String(total),
-    },
+    headers: { ...headers, 'Content-Length': String(total) },
   });
 }
 
@@ -87,27 +205,21 @@ async function handleDiskRequest(
   context: { params: Promise<{ path: string[] }> }
 ): Promise<Response> {
   const { path: rawSegments } = await context.params;
-  if (!rawSegments || rawSegments.length === 0) {
-    return new Response('Not Found', { status: 404 });
+  const safeSegments = validateSegments(rawSegments);
+  if (!safeSegments) {
+    return new Response('Invalid disk asset path', { status: 400 });
   }
 
-  const diskSubpath = rawSegments.join('/');
+  const diskSubpath = safeSegments.join('/');
   const rangeHeader = req.headers.get('range');
   const contentType = contentTypeFor(diskSubpath);
 
-  const publicCandidate = safeResolve(PUBLIC_DISK_DIR, rawSegments);
-  const dDiskCandidate = safeResolve(LOCAL_D_DISK_DIR, rawSegments);
-
   const localFile =
-    publicCandidate && fs.existsSync(publicCandidate) && fs.statSync(publicCandidate).isFile()
-      ? publicCandidate
-      : dDiskCandidate && fs.existsSync(dDiskCandidate) && fs.statSync(dDiskCandidate).isFile()
-      ? dDiskCandidate
-      : null;
+    safeResolveRealFile(PUBLIC_DISK_DIR, safeSegments) ||
+    safeResolveRealFile(CONFIGURED_DISK_ROOT, safeSegments);
 
   if (localFile) {
-    const fileBuf = fs.readFileSync(localFile);
-    return serveBufferWithRange(fileBuf, contentType, rangeHeader, req.method, {
+    return streamFileWithRange(localFile, contentType, rangeHeader, req.method, {
       'Cache-Control': 'public, max-age=31536000, immutable',
     });
   }
@@ -133,11 +245,10 @@ async function handleDiskRequest(
     }
   }
 
-  const cacheFileName = rawSegments.join('_').replace(/[^a-zA-Z0-9._-]/g, '_');
-  const localCacheFile = path.join(DISK_CACHE_DIR, cacheFileName);
-  if (fs.existsSync(localCacheFile) && fs.statSync(localCacheFile).isFile()) {
-    const cachedBuf = fs.readFileSync(localCacheFile);
-    return serveBufferWithRange(cachedBuf, contentType, rangeHeader, req.method, {
+  const cacheFileName = safeSegments.join('_').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const cachedFile = safeResolveRealFile(DISK_CACHE_DIR, [cacheFileName]);
+  if (cachedFile) {
+    return streamFileWithRange(cachedFile, contentType, rangeHeader, req.method, {
       'Cache-Control': 'public, max-age=31536000, immutable',
     });
   }
@@ -150,7 +261,7 @@ async function handleDiskRequest(
     const chunkBuf = Buffer.from(await remoteRes.arrayBuffer());
     try {
       fs.mkdirSync(DISK_CACHE_DIR, { recursive: true });
-      fs.writeFileSync(localCacheFile, chunkBuf);
+      fs.writeFileSync(path.join(DISK_CACHE_DIR, cacheFileName), chunkBuf);
     } catch {
       // Non-fatal cache write error
     }

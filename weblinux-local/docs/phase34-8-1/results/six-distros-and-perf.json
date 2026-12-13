@@ -1,0 +1,113 @@
+{
+  "timestamp": "2026-12-13T07:00:43.290Z",
+  "edge": {
+    "browser": "msedge",
+    "pageErrors": [],
+    "perf10Trials": {
+      "initialLoadMs": {
+        "trials": 10,
+        "min": 370,
+        "median": 418,
+        "p95": 452,
+        "max": 452,
+        "stddev": 24.65
+      },
+      "fcpMs": {
+        "trials": 9,
+        "min": 341,
+        "median": 355,
+        "p95": 363,
+        "max": 363,
+        "stddev": 6.53
+      }
+    },
+    "distroResults": [
+      {
+        "distro": "debian-wasm32",
+        "shellReadyMs": 3442,
+        "passed": true
+      },
+      {
+        "distro": "ubuntu-wasm32",
+        "shellReadyMs": 2739,
+        "passed": true
+      },
+      {
+        "distro": "arch-wasm32",
+        "shellReadyMs": 2217,
+        "passed": true
+      },
+      {
+        "distro": "opensuse-wasm32",
+        "shellReadyMs": 2319,
+        "passed": true
+      },
+      {
+        "distro": "fedora-wasm32",
+        "shellReadyMs": 2265,
+        "passed": true
+      },
+      {
+        "distro": "alpine-wasm32",
+        "shellReadyMs": 2114,
+        "passed": true
+      }
+    ],
+    "persistedAcrossReload": false
+  },
+  "chrome": {
+    "browser": "chrome",
+    "pageErrors": [],
+    "perf10Trials": {
+      "initialLoadMs": {
+        "trials": 10,
+        "min": 390,
+        "median": 402,
+        "p95": 960,
+        "max": 960,
+        "stddev": 166.91
+      },
+      "fcpMs": {
+        "trials": 10,
+        "min": 334,
+        "median": 353,
+        "p95": 364,
+        "max": 364,
+        "stddev": 9.11
+      }
+    },
+    "distroResults": [
+      {
+        "distro": "debian-wasm32",
+        "shellReadyMs": 3102,
+        "passed": true
+      },
+      {
+        "distro": "ubuntu-wasm32",
+        "shellReadyMs": 1998,
+        "passed": true
+      },
+      {
+        "distro": "arch-wasm32",
+        "shellReadyMs": 2035,
+        "passed": true
+      },
+      {
+        "distro": "opensuse-wasm32",
+        "shellReadyMs": 2220,
+        "passed": true
+      },
+      {
+        "distro": "fedora-wasm32",
+        "shellReadyMs": 2099,
+        "passed": true
+      },
+      {
+        "distro": "alpine-wasm32",
+        "shellReadyMs": 1984,
+        "passed": true
+      }
+    ],
+    "persistedAcrossReload": false
+  }
+}

@@ -27,6 +27,26 @@ import { WasmLinuxAdapter } from '../../../runtime/adapters/WasmLinuxAdapter';
 
 export const App: React.FC<{ initialPage?: string }> = ({ initialPage = 'landing' }) => {
   const [currentPage, setCurrentPage] = useState<string>(initialPage);
+
+  const navigateTo = (page: string) => {
+    setCurrentPage(page);
+    if (typeof window !== 'undefined' && page !== 'boot' && page !== 'desktop') {
+      const targetPath = page === 'landing' ? '/' : `/${page}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ page }, '', targetPath);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      const seg = window.location.pathname.replace(/^\/+|\/+$/g, '');
+      const valid = new Set(['compatibility', 'distributions', 'desktops', 'storage', 'backup', 'docs', 'wasm32']);
+      setCurrentPage(valid.has(seg) ? seg : 'landing');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [selectedDistro, setSelectedDistro] = useState<DistributionId>('debian-firefox');
   const [selectedDesktop, setSelectedDesktop] = useState<DesktopEnvironmentId>('kde-plasma');
   const [manifests, setManifests] = useState<DistributionManifest[]>([]);
@@ -300,7 +320,7 @@ export const App: React.FC<{ initialPage?: string }> = ({ initialPage = 'landing
       {/* Navbar: hidden on landing, features, docs, about, and active full desktop session */}
       {currentPage !== 'desktop' && currentPage !== 'landing' && currentPage !== 'compatibility' && currentPage !== 'docs' && currentPage !== 'storage' && currentPage !== 'wasm32' && (
         <Navbar
-          onNavigate={(page) => setCurrentPage(page)}
+          onNavigate={(page) => navigateTo(page)}
           overlay={currentPage === 'boot'}
         />
       )}
@@ -309,7 +329,7 @@ export const App: React.FC<{ initialPage?: string }> = ({ initialPage = 'landing
       <main className="flex-1 min-h-0 flex flex-col">
         {currentPage === 'landing' && (
           <Landing
-            onNavigate={(page) => setCurrentPage(page)}
+            onNavigate={(page) => navigateTo(page)}
             onSelectDistro={(id) => {
               const distroId = id as DistributionId;
               setSelectedDistro(distroId);
@@ -322,7 +342,7 @@ export const App: React.FC<{ initialPage?: string }> = ({ initialPage = 'landing
 
         {currentPage === 'compatibility' && (
           <Compatibility
-            onNavigate={(page) => setCurrentPage(page)}
+            onNavigate={(page) => navigateTo(page)}
           />
         )}
 
@@ -350,7 +370,7 @@ export const App: React.FC<{ initialPage?: string }> = ({ initialPage = 'landing
         {currentPage === 'wasm32' && (
           <Wasm32ConsoleView
             manifest={currentManifest}
-            onExit={() => setCurrentPage('landing')}
+            onExit={() => navigateTo('landing')}
           />
         )}
 

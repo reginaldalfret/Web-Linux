@@ -1,0 +1,377 @@
+{
+  "timestamp": "2026-12-13T06:56:13.612Z",
+  "edge": {
+    "browser": "msedge",
+    "pageErrors": [],
+    "routeChecks": [
+      {
+        "path": "/",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/compatibility",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/distributions",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/desktops",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/storage",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/backup",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/docs",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/wasm32",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      }
+    ],
+    "queryHashStatus": 200,
+    "notFoundStatus": 404,
+    "historyNav": {
+      "pathAfterClick": "/docs",
+      "pathAfterReload": "/docs",
+      "pathAfterBack": "/",
+      "pathAfterForward": "/docs"
+    },
+    "legacyToggleOk": true,
+    "a11y": {
+      "lang": "en",
+      "activeTag": "BUTTON",
+      "buttonsCount": 20,
+      "linksCount": 0,
+      "crossOriginIsolated": true,
+      "sharedArrayBufferType": "function"
+    },
+    "viewportResults": [
+      {
+        "viewport": "desktop-1920x1080",
+        "width": 1920,
+        "height": 1080,
+        "file": "msedge-desktop-1920x1080.png",
+        "diff": null
+      },
+      {
+        "viewport": "desktop-1600x900",
+        "width": 1600,
+        "height": 900,
+        "file": "msedge-desktop-1600x900.png",
+        "diff": null
+      },
+      {
+        "viewport": "desktop-1440x900",
+        "width": 1440,
+        "height": 900,
+        "file": "msedge-desktop-1440x900.png",
+        "diff": {
+          "width": 1440,
+          "height": 900,
+          "diffPixels": 279025,
+          "totalPixels": 1296000,
+          "diffPercent": 21.5297
+        }
+      },
+      {
+        "viewport": "desktop-1366x768",
+        "width": 1366,
+        "height": 768,
+        "file": "msedge-desktop-1366x768.png",
+        "diff": null
+      },
+      {
+        "viewport": "tablet-1024x768",
+        "width": 1024,
+        "height": 768,
+        "file": "msedge-tablet-1024x768.png",
+        "diff": null
+      },
+      {
+        "viewport": "tablet-768x1024",
+        "width": 768,
+        "height": 1024,
+        "file": "msedge-tablet-768x1024.png",
+        "diff": {
+          "width": 768,
+          "height": 1024,
+          "diffPixels": 169087,
+          "totalPixels": 786432,
+          "diffPercent": 21.5005
+        }
+      },
+      {
+        "viewport": "mobile-430x932",
+        "width": 430,
+        "height": 932,
+        "file": "msedge-mobile-430x932.png",
+        "diff": null
+      },
+      {
+        "viewport": "mobile-390x844",
+        "width": 390,
+        "height": 844,
+        "file": "msedge-mobile-390x844.png",
+        "diff": {
+          "width": 390,
+          "height": 844,
+          "diffPixels": 114443,
+          "totalPixels": 329160,
+          "diffPercent": 34.7682
+        }
+      },
+      {
+        "viewport": "mobile-375x812",
+        "width": 375,
+        "height": 812,
+        "file": "msedge-mobile-375x812.png",
+        "diff": null
+      }
+    ],
+    "swState": {
+      "scope": "http://127.0.0.1:3103/",
+      "activeState": "activated",
+      "controlled": true
+    },
+    "offlineShellOk": true
+  },
+  "chrome": {
+    "browser": "chrome",
+    "pageErrors": [],
+    "routeChecks": [
+      {
+        "path": "/",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/compatibility",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/distributions",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/desktops",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/storage",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/backup",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/docs",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      },
+      {
+        "path": "/wasm32",
+        "status": 200,
+        "hasRvHost": true,
+        "matchedExpected": true
+      }
+    ],
+    "queryHashStatus": 200,
+    "notFoundStatus": 404,
+    "historyNav": {
+      "pathAfterClick": "/docs",
+      "pathAfterReload": "/docs",
+      "pathAfterBack": "/",
+      "pathAfterForward": "/docs"
+    },
+    "legacyToggleOk": true,
+    "a11y": {
+      "lang": "en",
+      "activeTag": "BUTTON",
+      "buttonsCount": 20,
+      "linksCount": 0,
+      "crossOriginIsolated": true,
+      "sharedArrayBufferType": "function"
+    },
+    "viewportResults": [
+      {
+        "viewport": "desktop-1920x1080",
+        "width": 1920,
+        "height": 1080,
+        "file": "chrome-desktop-1920x1080.png",
+        "diff": null
+      },
+      {
+        "viewport": "desktop-1600x900",
+        "width": 1600,
+        "height": 900,
+        "file": "chrome-desktop-1600x900.png",
+        "diff": null
+      },
+      {
+        "viewport": "desktop-1440x900",
+        "width": 1440,
+        "height": 900,
+        "file": "chrome-desktop-1440x900.png",
+        "diff": {
+          "width": 1440,
+          "height": 900,
+          "diffPixels": 279027,
+          "totalPixels": 1296000,
+          "diffPercent": 21.5299
+        }
+      },
+      {
+        "viewport": "desktop-1366x768",
+        "width": 1366,
+        "height": 768,
+        "file": "chrome-desktop-1366x768.png",
+        "diff": null
+      },
+      {
+        "viewport": "tablet-1024x768",
+        "width": 1024,
+        "height": 768,
+        "file": "chrome-tablet-1024x768.png",
+        "diff": null
+      },
+      {
+        "viewport": "tablet-768x1024",
+        "width": 768,
+        "height": 1024,
+        "file": "chrome-tablet-768x1024.png",
+        "diff": {
+          "width": 768,
+          "height": 1024,
+          "diffPixels": 169303,
+          "totalPixels": 786432,
+          "diffPercent": 21.528
+        }
+      },
+      {
+        "viewport": "mobile-430x932",
+        "width": 430,
+        "height": 932,
+        "file": "chrome-mobile-430x932.png",
+        "diff": null
+      },
+      {
+        "viewport": "mobile-390x844",
+        "width": 390,
+        "height": 844,
+        "file": "chrome-mobile-390x844.png",
+        "diff": {
+          "width": 390,
+          "height": 844,
+          "diffPixels": 114447,
+          "totalPixels": 329160,
+          "diffPercent": 34.7694
+        }
+      },
+      {
+        "viewport": "mobile-375x812",
+        "width": 375,
+        "height": 812,
+        "file": "chrome-mobile-375x812.png",
+        "diff": null
+      }
+    ],
+    "swState": {
+      "scope": "http://127.0.0.1:3103/",
+      "activeState": "activated",
+      "controlled": true
+    },
+    "offlineShellOk": true
+  },
+  "diskSecurityAndRange": {
+    "traversalResults": [
+      {
+        "path": "/disk/../../etc/passwd",
+        "status": 404,
+        "blocked": true
+      },
+      {
+        "path": "/disk/%2e%2e/%2e%2e/etc/passwd",
+        "status": 404,
+        "blocked": true
+      },
+      {
+        "path": "/disk/..%5c..%5cpackage.json",
+        "status": 400,
+        "blocked": true
+      },
+      {
+        "path": "/disk/C:/Windows/System32/drivers/etc/hosts",
+        "status": 400,
+        "blocked": true
+      },
+      {
+        "path": "/disk/alpine-kde%00/integrity.json",
+        "status": 400,
+        "blocked": true
+      }
+    ],
+    "fullGet": {
+      "status": 200,
+      "length": 220,
+      "acceptRanges": "bytes"
+    },
+    "head": {
+      "status": 200,
+      "contentLength": "220"
+    },
+    "firstRange": {
+      "status": 206,
+      "contentRange": "bytes 0-63/220",
+      "exactMatch": true
+    },
+    "lastRange": {
+      "status": 206,
+      "contentRange": "bytes 204-219/220",
+      "exactMatch": true
+    },
+    "unsatisfiableRangeStatus": 416,
+    "multiRangeStatus": 206,
+    "wasmHead": {
+      "status": 200,
+      "contentType": "application/wasm"
+    }
+  }
+}
